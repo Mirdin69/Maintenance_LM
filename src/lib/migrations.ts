@@ -27,6 +27,7 @@ const PROBES: Record<string, { title: string; probe?: { table: string; columns: 
   '0015': { title: 'Effectifs par groupe', probe: { table: 'headcounts', columns: ['id'] } },
   '0016': { title: 'Invitations de comptes', probe: { table: 'invitations', columns: ['email'] } },
   '0017': { title: 'Salle conseillée des TP', probe: { table: 'tps', columns: ['room_id'] } },
+  '0018': { title: 'États des systèmes : câblage, dépannage pédagogique, panne système' },
 };
 
 export const MIGRATIONS: MigrationInfo[] = Object.entries(files)

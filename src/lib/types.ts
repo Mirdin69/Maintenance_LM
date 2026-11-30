@@ -3,7 +3,7 @@ export type Level = 'Seconde' | 'Première' | 'Terminale';
 /** Domaine d'activité : identifiant prédéfini (ind, ter, bat…) ou personnalisé (c-…) */
 export type Domain = string;
 export type RoomKind = 'atelier' | 'salle' | 'labo' | 'info' | 'autre';
-export type SystemState = 'service' | 'maint' | 'hs';
+export type SystemState = 'service' | 'cablage' | 'depannage' | 'hs';
 export type MarkLevel = 'NA' | 'ECA' | 'PA' | 'A';
 
 export interface Profile {

@@ -86,7 +86,7 @@ function reset() {
     sys('Capsuleuse Ravoux', '326-021', 'A101', 1, 'service', 'Fil rouge industriel (exemple).'),
     sys('Platine moteur triphasé à résistances', null, 'A102', 4),
     sys('Banc API M221', null, 'A102', 8),
-    sys('Banc Zelio', null, 'A103', 6, 'maint'),
+    sys('Banc Zelio', null, 'A103', 6, 'depannage'),
     sys('Armoire de câblage seconde', null, 'A101', 8),
   ];
   const S = (n: string) => systems.find((s) => s.name.startsWith(n))!.id as string;

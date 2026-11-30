@@ -7,7 +7,7 @@ import { ROLES } from '@/lib/domain';
 const GUIDE: Array<{ title: string; body: string[] }> = [
   { title: 'Planifier', body: [
     'Semainier : une ligne par jour, une colonne par groupe. Choisissez un TP ou une activité dans la case ; l’enregistrement est immédiat et « Annuler » apparaît juste après. Glissez la poignée ⠿ pour copier une case (avec Maj : la déplacer) ; « Copier une semaine » recopie toute une semaine vers une autre.',
-    'Les ⚠ signalent un système hors service ou demandé par deux groupes le même jour. « Besoins matériel » liste, pour une semaine, les systèmes et outils à préparer.',
+    'Les ⚠ signalent un système qui n’est pas en service (câblage, dépannage pédagogique, panne) ou demandé par deux groupes le même jour. « Besoins matériel » liste, pour une semaine, les systèmes et outils à préparer.',
     'Emploi du temps et Occupation : les créneaux par salle et les conflits. Planning des TP : séances, utilisation des systèmes et rotations des groupes.',
   ] },
   { title: 'Pédagogie', body: [

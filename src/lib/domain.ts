@@ -153,8 +153,9 @@ export const ROOM_KINDS: Record<RoomKind, string> = {
 
 export const SYSTEM_STATES: Record<SystemState, { label: string; tone: Tone }> = {
   service: { label: 'En service', tone: 'ok' },
-  maint: { label: 'En maintenance', tone: 'warn' },
-  hs: { label: 'Hors service', tone: 'bad' },
+  cablage: { label: 'En cours de câblage', tone: 'info' },
+  depannage: { label: 'En dépannage pédagogique', tone: 'warn' },
+  hs: { label: 'En panne système', tone: 'bad' },
 };
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'idle' | 'pa';

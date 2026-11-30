@@ -136,6 +136,7 @@ Les sections de l'administration sont regroupées en listes déroulantes : **Com
 - **Mes cours (agenda .ics)** (Semainier, vue année) : vos cours de l'année (cases où vous figurez, créneaux et séances dont vous êtes l'enseignant) avec salles et compétences, à importer dans Google Agenda, Outlook ou le téléphone (heure de Paris).
 - **Reprise d'une année sur l'autre** : « Préparer la nouvelle année scolaire » reporte aussi les enseignants et les salles supplémentaires de chaque case.
 - **Panne depuis le planning** : bouton « ⚠ Panne » sur « Ma journée » (accueil), sur les séances du planning et sur les besoins en matériel de la semaine ; le signalement s'ouvre avec le système choisi et le contexte (TP, groupe, date).
+- **États d'un système** : *En service*, *En cours de câblage*, *En dépannage pédagogique* et *En panne système*. Tout état autre que « En service » est signalé par un ⚠ dans le semainier sur les cours qui utilisent le système, et son nombre de postes compte pour zéro dans les rotations. Seule la panne système déclenche l'alerte du site. Nécessite la migration `0018_etats_systemes.sql` : les systèmes qui étaient « En maintenance » deviennent « En dépannage pédagogique ».
 - **QR codes** : Administration, Systèmes, « Étiquettes QR » imprime une planche (un QR par système, ou par poste). Le QR ouvre la **fiche du système** (`#systeme/<id>`) : état, interventions ouvertes, TP concernés, signalement d'une panne.
 
 ## Salles et occupation
@@ -170,7 +171,7 @@ npm run build
 
 ## Fonctions ajoutées
 
-- **Recherche** (touche `/`), **alertes** (comptes à valider, urgences, retards, systèmes hors service, cours du jour touchés) et **signalement de panne** avec photo dans l'en-tête. Les alertes sont affichées dans le site : aucun e-mail n'est envoyé.
+- **Recherche** (touche `/`), **alertes** (comptes à valider, urgences, retards, systèmes en panne, cours du jour touchés) et **signalement de panne** avec photo dans l'en-tête. Les alertes sont affichées dans le site : aucun e-mail n'est envoyé.
 - **Annuler** après un changement du semainier ; **Historique** (Administration) avec retour en arrière.
 - **Semainier** : copie d'une semaine, glisser-déposer d'une case (Maj pour déplacer), avertissements (système hors service, même système demandé par deux groupes), vue **Besoins matériel**, jours affichés par niveau.
 - **Planning** : rotations des groupes sur les postes ; duplication des TP ; outils nécessaires.

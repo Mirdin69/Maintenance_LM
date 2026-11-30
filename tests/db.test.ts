@@ -16,6 +16,7 @@ const migration12 = readFileSync(new URL('../supabase/migrations/0012_suppressio
 const migration13 = readFileSync(new URL('../supabase/migrations/0013_salles_multiples.sql', import.meta.url), 'utf8');
 const migration14 = readFileSync(new URL('../supabase/migrations/0014_sous_tp.sql', import.meta.url), 'utf8');
 const migration15 = readFileSync(new URL('../supabase/migrations/0015_effectifs.sql', import.meta.url), 'utf8');
+const migration18 = readFileSync(new URL('../supabase/migrations/0018_etats_systemes.sql', import.meta.url), 'utf8');
 const migration17 = readFileSync(new URL('../supabase/migrations/0017_salle_du_tp.sql', import.meta.url), 'utf8');
 const migration16 = readFileSync(new URL('../supabase/migrations/0016_invitations.sql', import.meta.url), 'utf8');
 const migration4 = readFileSync(new URL('../supabase/migrations/0004_stockage.sql', import.meta.url), 'utf8');
@@ -90,6 +91,7 @@ beforeAll(async () => {
   await db.exec(migration15);
   await db.exec(migration16);
   await db.exec(migration17);
+  await db.exec(migration18);
   await addUser('admin', 'Alexandre.V@lamache.org');
   await addUser('prof', 'collegue@lamache.org');
   await addUser('prof2', 'autre@lamache.org');
@@ -712,6 +714,20 @@ describe('migration 0010 : plusieurs cours dans une demi-journée', () => {
     expect(await fails(`update public.tps set parent_id = id where id = '${main.id}'`)).toMatch(/parent_check|sous-TP/);
     await sql(`delete from public.tps where id = $1`, [main.id]);
     expect((await sql(`select parent_id from public.tps where id = $1`, [kid.id]))[0].parent_id).toBeNull();
+  });
+
+  it('états d’un système : câblage, dépannage pédagogique, panne ; l’ancien « en maintenance » est converti (0018)', async () => {
+    await db.exec('reset role');
+    for (const st of ['service', 'cablage', 'depannage', 'hs']) {
+      expect(await fails(`insert into public.systems (name, state) values ('Etat ${st}', '${st}')`)).toBeNull();
+    }
+    expect(await fails("insert into public.systems (name, state) values ('Etat inconnu', 'casse')")).toMatch(/check/i);
+    // base existante : un système « maint » est converti en dépannage pédagogique, sans perdre les autres
+    await db.exec("alter table public.systems drop constraint systems_state_check");
+    await db.exec("insert into public.systems (name, state) values ('Ancien maint', 'maint')");
+    await db.exec(migration18);
+    const rows = await sql("select name, state from public.systems where name in ('Ancien maint', 'Etat hs')");
+    expect(Object.fromEntries(rows.map((r: { name: string; state: string }) => [r.name, r.state]))).toEqual({ 'Ancien maint': 'depannage', 'Etat hs': 'hs' });
   });
 
   it('effectifs : un seul effectif initial par groupe, écriture réservée à l’administrateur (0015)', async () => {

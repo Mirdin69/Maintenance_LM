@@ -1,4 +1,4 @@
-import { normalize } from './domain';
+import { SYSTEM_STATES, normalize } from './domain';
 import type { Part, PlanningCell, Profile, Tp } from './types';
 
 export const SPECIAL_LABELS = [
@@ -105,7 +105,7 @@ export function rowOfOp(o: CellOp) {
 }
 export const CONFLICT_COLS = 'day,group_code,part,seq';
 
-/** Avertissements par case : système hors service ou en maintenance, ou réclamé par un autre groupe le même jour */
+/** Avertissements par case : système pas en service (câblage, dépannage pédagogique, panne), ou réclamé par un autre groupe le même jour */
 export function buildWarnings(
   cells: PlanningCell[],
   tpById: Map<string, Pick<Tp, 'system_ids'>>,
@@ -120,8 +120,7 @@ export function buildWarnings(
       for (const id of tpById.get(c.tp_id!)?.system_ids ?? []) {
         const sys = systemById.get(id);
         if (!sys) continue;
-        if (sys.state === 'hs') msgs.push(`« ${sys.name} » est hors service`);
-        else if (sys.state === 'maint') msgs.push(`« ${sys.name} » est en maintenance`);
+        if (sys.state !== 'service') msgs.push(`« ${sys.name} » est ${SYSTEM_STATES[sys.state as keyof typeof SYSTEM_STATES].label.replace(/^En /, 'en ')}`);
         const others = list.filter((o) => o.group_code !== c.group_code && partsOverlap(o.part ?? 'J', c.part ?? 'J') && tpById.get(o.tp_id!)?.system_ids.includes(id)).map((o) => o.group_code);
         if (others.length) msgs.push(`« ${sys.name} » aussi prévu pour ${others.join(', ')}`);
       }

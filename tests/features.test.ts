@@ -15,10 +15,20 @@ const cell = (day: string, group_code: string, tp_id: string | null, label: stri
 describe('avertissements du semainier', () => {
   const tps = new Map([['a', { system_ids: ['s1'] }], ['b', { system_ids: ['s1', 's2'] }], ['c', { system_ids: [] as string[] }]]);
   const systems = new Map([['s1', { name: 'Banc API', state: 'service' }], ['s2', { name: 'Zelio', state: 'hs' }]]);
-  it('signale un système hors service et un système réclamé par deux groupes le même jour', () => {
+  it('signale un système en câblage, en dépannage pédagogique ou en panne, mais pas un système en service', () => {
+    const t = new Map([['a', { system_ids: ['s1'] }], ['b', { system_ids: ['s3'] }], ['c', { system_ids: ['s4'] }], ['d', { system_ids: ['s2'] }]]);
+    const s = new Map([['s1', { name: 'Banc API', state: 'service' }], ['s2', { name: 'Zelio', state: 'hs' }], ['s3', { name: 'Coffret', state: 'cablage' }], ['s4', { name: 'Armoire', state: 'depannage' }]]);
+    const w = buildWarnings([cell('2026-10-05', '2PB1.1', 'a'), cell('2026-10-06', '2PB1.1', 'b'), cell('2026-10-07', '2PB1.1', 'c'), cell('2026-10-08', '2PB1.1', 'd')], t, s);
+    expect(w.has('2026-10-05|2PB1.1|J')).toBe(false);
+    expect(w.get('2026-10-06|2PB1.1|J')).toEqual(['« Coffret » est en cours de câblage']);
+    expect(w.get('2026-10-07|2PB1.1|J')).toEqual(['« Armoire » est en dépannage pédagogique']);
+    expect(w.get('2026-10-08|2PB1.1|J')).toEqual(['« Zelio » est en panne système']);
+  });
+
+  it('signale un système en panne et un système réclamé par deux groupes le même jour', () => {
     const w = buildWarnings([cell('2026-10-05', '2PB1.1', 'a'), cell('2026-10-05', '2PB1.2', 'b'), cell('2026-10-06', '2PB1.1', 'a'), cell('2026-10-06', '2PB1.2', 'c')], tps, systems);
     expect(w.get('2026-10-05|2PB1.1|J')).toEqual(['« Banc API » aussi prévu pour 2PB1.2']);
-    expect(w.get('2026-10-05|2PB1.2|J')).toEqual(expect.arrayContaining(['« Zelio » est hors service', '« Banc API » aussi prévu pour 2PB1.1']));
+    expect(w.get('2026-10-05|2PB1.2|J')).toEqual(expect.arrayContaining(['« Zelio » est en panne système', '« Banc API » aussi prévu pour 2PB1.1']));
     expect(w.has('2026-10-06|2PB1.1|J')).toBe(false);
   });
 });

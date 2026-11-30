@@ -370,7 +370,7 @@ describe('nouvelles fonctions', () => {
     expect(await screen.findByRole('heading', { name: 'Systèmes pédagogiques' })).toBeInTheDocument();
   });
 
-  it('signale une panne : intervention créée, système hors service, alerte affichée', async () => {
+  it('signale une panne : intervention créée, système en panne système, alerte affichée', async () => {
     await open('prof', 'accueil');
     await userEvent.click(await screen.findByRole('button', { name: 'Signaler une panne' }));
     const dlg = within(await screen.findByRole('dialog', { name: 'Signaler une panne' }));
@@ -382,7 +382,7 @@ describe('nouvelles fonctions', () => {
     expect(sys.state).toBe('hs');
     expect((await api.select<{ title: string }>('maintenance')).some((m) => m.title === 'Port Ethernet cassé')).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: /^Alertes/ }));
-    expect(await screen.findByText(/hors service/)).toBeInTheDocument();
+    expect(await screen.findByText(/en panne/)).toBeInTheDocument();
   });
 
   it('un changement du semainier peut être annulé', async () => {

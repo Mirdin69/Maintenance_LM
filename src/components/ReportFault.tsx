@@ -6,7 +6,7 @@ import { useAuth } from '@/state/auth';
 import { Field, Options } from '@/components/ui';
 import { ImageField } from '@/components/ImageField';
 
-/** Signalement rapide d'une panne : crée l'intervention, avec photo, et peut mettre le système hors service */
+/** Signalement rapide d'une panne : crée l'intervention, avec photo, et peut mettre le système en panne système */
 /** Bouton « Panne » rattaché à un système et à son contexte (TP, groupe, date) : ouvre le signalement prérempli */
 export function FaultButton({ systemId, context, label }: { systemId: string; context?: string; label?: string }) {
   const [open, setOpen] = useState(false);
@@ -56,7 +56,7 @@ export function ReportFault({ onClose, systemId, context }: { onClose: () => voi
             <Field label="Détails" wide><textarea className="in" name="description" maxLength={1000} defaultValue={context ?? ''} /></Field>
             <Field label="Urgence"><select className="in" name="priority" defaultValue="h"><Options items={Object.entries(PRIORITIES).map(([k, v]) => [k, v.label])} /></select></Field>
             <ImageField label="Photo de la panne" value={photo} onChange={setPhoto} />
-            <label className="row wide"><input type="checkbox" name="stop" defaultChecked /> Marquer le système hors service</label>
+            <label className="row wide"><input type="checkbox" name="stop" defaultChecked /> Marquer le système en panne système</label>
             <div className="actions">
               <button className="btn" type="submit" disabled={busy}>{busy ? 'Envoi…' : 'Signaler'}</button>
               <button className="btn ghost" type="button" onClick={onClose}>Annuler</button>
