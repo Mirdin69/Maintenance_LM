@@ -31,6 +31,8 @@ export function useNotes(): Note[] {
     }
     const down = data.systems.filter((s) => s.state === 'hs').length;
     if (down) out.push({ key: 'down', text: `${down} système${down > 1 ? 's' : ''} en panne`, tab: 'systemes', tone: 'bad' });
+    const faults = data.faults.filter((f) => f.status === 'open').length;
+    if (faults) out.push({ key: 'faults', text: `${faults} panne${faults > 1 ? 's' : ''} pédagogique${faults > 1 ? 's' : ''} en cours`, tab: 'pannes', tone: 'warn' });
     const mineToday = data.planning_cells.filter((c) => c.day === today && isMyCell(c, c.tp_id ? tpById.get(c.tp_id) : undefined, profile));
     const blocked = mineToday.filter((c) => c.tp_id && tpById.get(c.tp_id)?.system_ids.some((id) => data.systems.find((s) => s.id === id)?.state === 'hs'));
     if (blocked.length) out.push({ key: 'blocked', text: `${blocked.length} de vos cours du jour utilisent un système en panne`, tab: 'semainier', tone: 'bad' });

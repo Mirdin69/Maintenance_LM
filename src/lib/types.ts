@@ -278,6 +278,37 @@ export interface MaintenancePlan {
   created_at: string;
 }
 
+export type FaultStatus = 'open' | 'resolved';
+export type FaultEventKind = 'created' | 'note' | 'resolved' | 'reopened';
+/** Panne pédagogique déclarée sur un système */
+export interface Fault {
+  id: string;
+  system_id: string;
+  title: string;
+  description: string | null;
+  tp_id: string | null;
+  teacher_id: string | null;
+  course_day: string | null;
+  course_group: string | null;
+  course_part: 'M' | 'A' | 'J' | null;
+  course_seq: number | null;
+  status: FaultStatus;
+  resolution: string | null;
+  created_by: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  resolved_by: string | null;
+}
+/** Ligne du suivi d'une panne : déclaration, remarque, levée, réouverture */
+export interface FaultEvent {
+  id: string;
+  fault_id: string;
+  kind: FaultEventKind;
+  text: string | null;
+  author_id: string | null;
+  created_at: string;
+}
+
 export type IdeaStatus = 'nouvelle' | 'etudiee' | 'retenue' | 'faite' | 'refusee';
 export type IdeaCategory = 'fonction' | 'affichage' | 'donnees' | 'autre';
 export interface Idea {
@@ -331,6 +362,8 @@ export interface AuditEntry {
 }
 
 export interface DataSet {
+  faults: Fault[];
+  fault_events: FaultEvent[];
   profiles: Profile[];
   teacher_groups: TeacherGroup[];
   rooms: Room[];

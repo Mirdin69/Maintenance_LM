@@ -571,3 +571,11 @@ select.pc-room { width: 100%; margin-top: 2px; font-size: 0.72rem; padding: 1px 
 .menu-list button:hover, .menu-list button:focus-visible { background: var(--sunken); }
 .menu-list button[aria-current='true'] { font-weight: bold; background: var(--sunken); }
 .menu-list button.off { color: var(--muted); text-decoration: line-through; cursor: not-allowed; }
+
+/* Pannes pédagogiques : suivi horodaté */
+.timeline { list-style: none; margin: 4px 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: grid; gap: 8px; }
+.timeline li { position: relative; font-size: 0.9rem; }
+.timeline li::before { content: ''; position: absolute; left: -20px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.timeline .tl-created::before { background: #c55a11; }
+.timeline .tl-resolved::before { background: #548235; }
+.timeline .tl-when { display: inline-block; min-width: 150px; color: var(--muted); font-variant-numeric: tabular-nums; }

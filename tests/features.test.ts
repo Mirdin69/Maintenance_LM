@@ -3,6 +3,7 @@ import { buildWarnings, copyWeekOps, indexCells, weekNeeds } from '@/lib/semaini
 import { buildRotation } from '@/lib/rotation';
 import { fmtMinutes, lines, minutesOf, missingEvalRows, seanceData, sequenceData, totalMinutes } from '@/lib/fiche';
 import { ccToC } from '@/lib/domain';
+import { courseChoices, courseColumns, courseText, faultCourseKey, faultDuration, faultSpan } from '@/lib/pannes';
 import { blocksFrom, periodsOf } from '@/lib/schedule';
 import { competencesOf, groupShare, studentCompetence } from '@/lib/competences';
 import { buildBilan } from '@/lib/bilan';
@@ -553,5 +554,29 @@ describe('fiches de séquence et de séance (modèle des documents Word)', () =>
   it('propose une ligne d’évaluation par compétence cochée qui n’en a pas encore', () => {
     const rows = missingEvalRows(['CC11', 'CC42', 'CC51'], [{ cc: 'CC42', indicateur: 'x', na: '', eca: '', pa: '', a: '' }]);
     expect(rows.map((r) => r.cc)).toEqual(['CC11', 'CC51']);
+  });
+});
+
+describe('pannes pédagogiques', () => {
+  it('durée d’une panne, de sa déclaration à sa levée ou à maintenant', () => {
+    const t0 = '2026-11-30T08:00:00Z';
+    const at = (min: number) => new Date(new Date(t0).getTime() + min * 60000).toISOString();
+    expect([0, 12, 60, 200, 24 * 60, 50 * 60].map((m) => faultDuration(t0, at(m)))).toEqual(['moins d’une minute', '12 min', '1 h', '3 h 20', '1 j', '2 j 2 h']);
+    expect(faultDuration(t0, at(-5))).toBe('moins d’une minute');
+    expect(faultSpan({ created_at: t0, resolved_at: at(95) }, at(9999))).toBe('1 h 35');
+    expect(faultSpan({ created_at: t0, resolved_at: null }, at(30))).toBe('30 min');
+  });
+  it('le cours lié se retrouve par sa clé et s’affiche lisiblement', () => {
+    expect(courseColumns('2026-11-30|2PB1.1|M|2')).toEqual({ course_day: '2026-11-30', course_group: '2PB1.1', course_part: 'M', course_seq: 2 });
+    expect(courseColumns('')).toEqual({ course_day: null, course_group: null, course_part: null, course_seq: null });
+    expect(faultCourseKey({ course_day: '2026-11-30', course_group: '2PB1.1', course_part: 'M', course_seq: 2 })).toBe('2026-11-30|2PB1.1|M|2');
+    expect(faultCourseKey({ course_day: null, course_group: null, course_part: null, course_seq: null })).toBe('');
+    expect(courseText({ course_day: '2026-11-30', course_group: '2PB1.1', course_part: 'M' })).toBe('30 nov. · 2PB1.1 · Matin');
+  });
+  it('propose les cours récents ou proches, les siens d’abord, sans les cases vides', () => {
+    const cell = (day: string, group: string, extra: object = {}) => ({ day, group_code: group, part: 'M', seq: 1, tp_id: null, label: 'Cours', ...extra }) as never;
+    const cells = [cell('2026-11-20', '2PB1.1'), cell('2026-11-29', '2PB1.2'), cell('2026-10-01', '2PB1.1'), cell('2026-12-25', '2PB1.1'), cell('2026-11-30', '2PB2', { label: null }), cell('2026-12-05', '2PB1.1')];
+    const mine = (c: { group_code: string; day: string }) => c.group_code === '2PB1.1' && c.day === '2026-12-05';
+    expect(courseChoices(cells, '2026-11-30', mine as never).map((c) => c.day)).toEqual(['2026-12-05', '2026-11-29', '2026-11-20']);
   });
 });

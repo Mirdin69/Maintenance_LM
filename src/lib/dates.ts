@@ -50,6 +50,10 @@ export const fmtShort = (s: string) => parseISO(s).toLocaleDateString('fr-FR', {
 export const fmtStamp = (t: string | null) =>
   t ? new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '';
 
+/** Date et heure d'un horodatage : « 30 nov. 2026, 14:05 » */
+export const fmtDateTime = (t: string) =>
+  new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
 export const fmtHours = (min: number) => {
   const h = Math.floor(min / 60);
   const m = Math.round(min % 60);

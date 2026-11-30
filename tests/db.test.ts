@@ -16,6 +16,7 @@ const migration12 = readFileSync(new URL('../supabase/migrations/0012_suppressio
 const migration13 = readFileSync(new URL('../supabase/migrations/0013_salles_multiples.sql', import.meta.url), 'utf8');
 const migration14 = readFileSync(new URL('../supabase/migrations/0014_sous_tp.sql', import.meta.url), 'utf8');
 const migration15 = readFileSync(new URL('../supabase/migrations/0015_effectifs.sql', import.meta.url), 'utf8');
+const migration19 = readFileSync(new URL('../supabase/migrations/0019_pannes_pedagogiques.sql', import.meta.url), 'utf8');
 const migration18 = readFileSync(new URL('../supabase/migrations/0018_etats_systemes.sql', import.meta.url), 'utf8');
 const migration17 = readFileSync(new URL('../supabase/migrations/0017_salle_du_tp.sql', import.meta.url), 'utf8');
 const migration16 = readFileSync(new URL('../supabase/migrations/0016_invitations.sql', import.meta.url), 'utf8');
@@ -92,6 +93,7 @@ beforeAll(async () => {
   await db.exec(migration16);
   await db.exec(migration17);
   await db.exec(migration18);
+  await db.exec(migration19);
   await addUser('admin', 'Alexandre.V@lamache.org');
   await addUser('prof', 'collegue@lamache.org');
   await addUser('prof2', 'autre@lamache.org');
@@ -714,6 +716,58 @@ describe('migration 0010 : plusieurs cours dans une demi-journée', () => {
     expect(await fails(`update public.tps set parent_id = id where id = '${main.id}'`)).toMatch(/parent_check|sous-TP/);
     await sql(`delete from public.tps where id = $1`, [main.id]);
     expect((await sql(`select parent_id from public.tps where id = $1`, [kid.id]))[0].parent_id).toBeNull();
+  });
+
+  it('pannes pédagogiques : horodatage et suivi écrits par la base, suppression seulement une fois résolue (0019)', async () => {
+    await db.exec('reset role');
+    const [sys] = await sql("insert into public.systems (name) values ('Banc pannes') returning id");
+    await as('prof');
+    // déclaration : le statut est forcé à « open », la déclaration est consignée avec l'horodatage de la panne
+    expect(await fails(`insert into public.faults (system_id, title, status) values ('${sys.id}', 'Variateur en défaut', 'resolved')`)).toBeNull();
+    const [f] = await sql("select id, status, resolved_at from public.faults where title = 'Variateur en défaut'");
+    expect([f.status, f.resolved_at]).toEqual(['open', null]);
+    let ev = await sql(`select kind, created_at from public.fault_events where fault_id = '${f.id}'`);
+    expect(ev.map((e: { kind: string }) => e.kind)).toEqual(['created']);
+    // remarques : seulement des notes, non vides, signées par l'auteur
+    expect(await fails(`insert into public.fault_events (fault_id, kind, text) values ('${f.id}', 'note', 'Câble changé')`)).toBeNull();
+    expect(await fails(`insert into public.fault_events (fault_id, kind, text) values ('${f.id}', 'resolved', 'triche')`)).toMatch(/row-level security/);
+    expect(await fails(`insert into public.fault_events (fault_id, kind, text) values ('${f.id}', 'note', '   ')`)).toMatch(/row-level security/);
+    // suppression refusée tant que la panne est en cours
+    await db.exec(`delete from public.faults where id = '${f.id}'`);
+    expect(await sql(`select id from public.faults where id = '${f.id}'`)).toHaveLength(1);
+    // levée : date et auteur posés par la base, journal complété ; on ne peut pas antidater
+    expect(await fails(`update public.faults set status = 'resolved', resolution = 'Variateur remplacé', resolved_at = '2000-01-01' where id = '${f.id}'`)).toBeNull();
+    const [r] = await sql(`select status, resolved_at, resolved_by from public.faults where id = '${f.id}'`);
+    expect(r.status).toBe('resolved');
+    expect(new Date(r.resolved_at).getFullYear()).toBeGreaterThan(2020);
+    expect(r.resolved_by).toBe(ids.prof);
+    ev = await sql(`select kind from public.fault_events where fault_id = '${f.id}' order by created_at, kind`);
+    expect(ev.map((e: { kind: string }) => e.kind).sort()).toEqual(['created', 'note', 'resolved']);
+    // un autre enseignant ne supprime pas la panne d'un collègue ; son auteur le peut
+    await as('prof2');
+    await db.exec(`delete from public.faults where id = '${f.id}'`);
+    expect(await sql(`select id from public.faults where id = '${f.id}'`)).toHaveLength(1);
+    // réouverture : la levée est effacée du suivi courant et consignée
+    expect(await fails(`update public.faults set status = 'open' where id = '${f.id}'`)).toBeNull();
+    const [o] = await sql(`select status, resolved_at, resolution from public.faults where id = '${f.id}'`);
+    expect([o.status, o.resolved_at, o.resolution]).toEqual(['open', null, null]);
+    await db.exec(`update public.faults set status = 'resolved' where id = '${f.id}'`);
+    await as('prof');
+    await db.exec(`delete from public.faults where id = '${f.id}'`);
+    expect(await sql(`select id from public.faults where id = '${f.id}'`)).toHaveLength(0);
+    expect(await sql(`select id from public.fault_events where fault_id = '${f.id}'`)).toHaveLength(0);
+    // lecture seule : ni déclaration ni remarque
+    await as('lecteur');
+    expect(await fails(`insert into public.faults (system_id, title) values ('${sys.id}', 'Panne lecteur')`)).toMatch(/row-level security/);
+    expect(await sql('select id from public.faults')).toBeDefined();
+    // gestionnaire : peut supprimer une panne résolue déclarée par un autre
+    await as('prof');
+    await db.exec(`insert into public.faults (system_id, title) values ('${sys.id}', 'Panne à purger')`);
+    const [g] = await sql("select id from public.faults where title = 'Panne à purger'");
+    await db.exec(`update public.faults set status = 'resolved' where id = '${g.id}'`);
+    await as('admin');
+    await db.exec(`delete from public.faults where id = '${g.id}'`);
+    expect(await sql(`select id from public.faults where id = '${g.id}'`)).toHaveLength(0);
   });
 
   it('états d’un système : câblage, dépannage pédagogique, panne ; l’ancien « en maintenance » est converti (0018)', async () => {

@@ -172,6 +172,12 @@ function reset() {
     });
   }
 
+  // Exemple de panne pédagogique en cours, avec son suivi
+  const since = new Date(Date.now() - 2 * 86400000).toISOString();
+  const faultId = uid();
+  const faults = [{ id: faultId, system_id: S('Banc Zelio'), title: 'Entrée I3 ne répond plus', description: 'Constaté pendant le TP de câblage.', tp_id: null, teacher_id: ME.prof, course_day: null, course_group: null, course_part: null, course_seq: null, status: 'open', resolution: null, created_by: ME.prof, created_at: since, resolved_at: null, resolved_by: null }] as Tbl;
+  const fault_events = [{ id: uid(), fault_id: faultId, kind: 'created', text: 'Constaté pendant le TP de câblage.', author_id: ME.prof, created_at: since }] as Tbl;
+
   const maint = [
     { id: uid(), system_id: S('Banc Zelio'), kind: 'corr', title: 'Relais SR2 ne répond plus', description: 'Plus de communication avec le PC depuis lundi.', priority: 'u', due_date: day(4), status: 'wip', closed_at: null, photo_url: null, plan_id: null, created_by: ME.prof, created_at: now() },
     { id: uid(), system_id: S('Capsuleuse'), kind: 'prev', title: 'Contrôle annuel des protections', description: null, priority: 'n', due_date: day(14), status: 'open', closed_at: null, photo_url: null, plan_id: null, created_by: ME.admin, created_at: now() },
@@ -206,11 +212,11 @@ function reset() {
       { id: uid(), kind: 'ferie', label: 'Armistice', start_date: `${sy.from.slice(0, 4)}-11-11`, end_date: `${sy.from.slice(0, 4)}-11-11` },
     ],
     planning_cells: planning as Tbl,
-    fiches: [], maintenance_plans: [], companies: [], pfmp_periods: [], ideas: [], audit_log: [], invitations: [],
+    fiches: [], maintenance_plans: [], companies: [], pfmp_periods: [], ideas: [], audit_log: [], invitations: [], faults, fault_events,
     headcounts: [['2PB1.1', 24], ['2PB1.2', 22], ['2PB2', 12]].map(([g, n]) => ({ id: uid(), group_code: g, day: sy.from, kind: 'initial', n, note: null, created_at: now() })) as Tbl,
   };
   if (options.empty) {
-    for (const k of ['rooms', 'systems', 'tps', 'timetable_slots', 'sessions', 'maintenance', 'maintenance_notes', 'purchases', 'students', 'progress', 'tools', 'calendar_periods', 'planning_cells', 'fiches', 'maintenance_plans', 'companies', 'pfmp_periods', 'ideas', 'headcounts', 'invitations']) T[k] = [];
+    for (const k of ['faults', 'fault_events', 'rooms', 'systems', 'tps', 'timetable_slots', 'sessions', 'maintenance', 'maintenance_notes', 'purchases', 'students', 'progress', 'tools', 'calendar_periods', 'planning_cells', 'fiches', 'maintenance_plans', 'companies', 'pfmp_periods', 'ideas', 'headcounts', 'invitations']) T[k] = [];
   }
   signedIn = options.as !== 'signedout';
 }
@@ -250,6 +256,7 @@ function guard(table: string, op: 'insert' | 'update' | 'delete') {
   };
   if (!role) return denied();
   if (table === 'ideas') return op === 'insert' || role === 'admin' ? undefined : denied();
+  if (table === 'fault_events' && op !== 'insert') return denied();
   if (table === 'profiles') return role === 'admin' ? undefined : denied();
   if (ADMIN_ONLY.has(table) && role !== 'admin') return denied();
   if (role === 'lecture') return denied();
@@ -266,6 +273,8 @@ function defaults(table: string, row: Row): Row {
     case 'tps': Object.assign(base, { domain: 'ind', system_ids: [], competences: [], documents: [], tool_ids: [], reusable: false, pair_size: 1, parent_id: null, room_id: null }); break;
     case 'maintenance_plans': Object.assign(base, { priority: 'n', checklist: [], active: true }); break;
     case 'pfmp_periods': Object.assign(base, { status: 'planned' }); break;
+    case 'faults': Object.assign(base, { description: null, tp_id: null, teacher_id: null, course_day: null, course_group: null, course_part: null, course_seq: null, resolution: null, created_by: me }); break;
+    case 'fault_events': Object.assign(base, { text: null, author_id: me, kind: 'note' }); break;
     case 'ideas': Object.assign(base, { category: 'autre', status: 'nouvelle', answer: null, body: null, votes: [], created_by: me }); break;
     case 'maintenance': Object.assign(base, { kind: 'corr', priority: 'n', status: 'open', closed_at: null, photo_url: null, plan_id: null, created_by: me }); break;
     case 'maintenance_notes': Object.assign(base, { author_id: me }); break;
@@ -327,6 +336,9 @@ function cascade(table: string, removed: Row[]) {
   if (table === 'tps') drop('planning_cells', (r) => ids.includes(r.tp_id) && !r.label && !r.note);
   if (table === 'tps') nullify('planning_cells', 'tp_id');
   if (table === 'tps') nullify('tps', 'parent_id');
+  if (table === 'tps') nullify('faults', 'tp_id');
+  if (table === 'systems') drop('faults', (r) => ids.includes(r.system_id));
+  if (table === 'faults') drop('fault_events', (r) => ids.includes(r.fault_id));
   if (table === 'rooms') nullify('tps', 'room_id');
   if (table === 'fiches') nullify('fiches', 'sequence_id');
   if (table === 'students') drop('progress', (r) => ids.includes(r.student_id));
@@ -416,7 +428,10 @@ export const api: Api = {
     if (table === 'planning_cells' && list.some((r) => T.planning_cells.some((x) => x.day === r.day && x.group_code === r.group_code && (x.part ?? 'J') === (r.part ?? 'J') && (x.seq ?? 1) === (r.seq ?? 1))))
       throw new Error('duplicate key value violates unique constraint "planning_cells_pkey"');
     list.forEach((r) => checkConflicts(table, r));
+    if (table === 'faults') list.forEach((r) => { r.status = 'open'; r.resolved_at = null; r.resolved_by = null; });
+    if (table === 'fault_events' && list.some((r) => r.kind !== 'note' || !String(r.text ?? '').trim())) throw new Error(`new row violates row-level security policy for table "${table}"`);
     T[table] = [...(T[table] ?? []), ...list];
+    if (table === 'faults') T.fault_events.push(...list.map((r) => ({ id: uid(), fault_id: r.id, kind: 'created', text: r.description ?? null, author_id: r.created_by ?? null, created_at: r.created_at })));
     list.forEach((r) => audit(table, 'INSERT', null, r));
     notify(table);
     return structuredClone(list) as T[];
@@ -429,6 +444,17 @@ export const api: Api = {
       const next = { ...r, ...patch };
       checkConflicts(table, next, r);
       if (table === 'maintenance') next.closed_at = next.status === 'done' ? (r.status === 'done' ? r.closed_at : now()) : null;
+      if (table === 'faults') {
+        const me = currentUser()?.id ?? null;
+        if (next.status === 'resolved' && r.status === 'open') {
+          next.resolved_at = now(); next.resolved_by = me;
+          T.fault_events.push({ id: uid(), fault_id: r.id, kind: 'resolved', text: next.resolution ?? null, author_id: me, created_at: next.resolved_at });
+        } else if (next.status === 'open' && r.status === 'resolved') {
+          next.resolved_at = null; next.resolved_by = null; next.resolution = null;
+          T.fault_events.push({ id: uid(), fault_id: r.id, kind: 'reopened', text: null, author_id: me, created_at: now() });
+        } else { next.resolved_at = r.resolved_at; next.resolved_by = r.resolved_by; }
+        notify('fault_events');
+      }
       changed = true;
       audit(table, 'UPDATE', r, next);
       return next;
@@ -446,10 +472,13 @@ export const api: Api = {
   },
   async remove(table, match) {
     guard(table, 'delete');
-    const removed = T[table].filter((r) => matches(r, match));
+    const me = currentProfile();
+    // Pannes : seule une panne résolue se supprime, par un gestionnaire ou par son auteur (les autres lignes sont ignorées, comme avec les règles RLS)
+    const removable = (r: Row) => table !== 'faults' || (r.status === 'resolved' && (me?.role === 'admin' || r.created_by === me?.id));
+    const removed = T[table].filter((r) => matches(r, match) && removable(r));
     if (table === 'rooms' && removed.some((r) => T.timetable_slots.some((s) => s.room_id === r.id)))
       throw new Error('update or delete on table "rooms" violates foreign key constraint "timetable_slots_room_id_fkey"');
-    T[table] = T[table].filter((r) => !matches(r, match));
+    T[table] = T[table].filter((r) => !removed.includes(r));
     removed.forEach((r) => audit(table, 'DELETE', r, null));
     cascade(table, removed);
     if (removed.length) notify(table);

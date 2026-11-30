@@ -214,6 +214,65 @@ describe('fiches', () => {
   });
 });
 
+describe('pannes pédagogiques', () => {
+  const sysState = async (name: string) => (await api.select<{ name: string; state: string }>('systems')).find((x) => x.name === name)!.state;
+
+  it('déclare une panne, la suit, la lève puis la supprime', async () => {
+    await open('prof', 'pannes');
+    await userEvent.selectOptions(await screen.findByLabelText('Système *'), 'Banc API M221');
+    await userEvent.type(screen.getByLabelText('Panne constatée *'), 'Variateur en défaut');
+    await userEvent.click(screen.getByRole('button', { name: 'Déclarer la panne' }));
+    expect(await screen.findByText('Panne déclarée.')).toBeInTheDocument();
+    // la panne est datée dès sa déclaration et le système passe en dépannage pédagogique
+    const list = await screen.findByRole('list', { name: /Suivi de la panne « Variateur en défaut »/ });
+    const card = within(list.closest('article') as HTMLElement);
+    expect(within(list).getByText('Panne déclarée')).toBeInTheDocument();
+    expect(await sysState('Banc API M221')).toBe('depannage');
+    await userEvent.type(screen.getByLabelText('Remarque sur « Variateur en défaut »'), 'Câble de puissance changé');
+    await userEvent.click(card.getByRole('button', { name: 'Ajouter' }));
+    expect(await screen.findByText('Câble de puissance changé')).toBeInTheDocument();
+    // pas de suppression tant que la panne n'est pas résolue
+    expect(card.queryByRole('button', { name: 'Supprimer' })).toBeNull();
+    await userEvent.type(screen.getByLabelText('Résolution de « Variateur en défaut »'), 'Variateur remplacé');
+    await userEvent.click(card.getByRole('button', { name: 'Lever la panne' }));
+    expect(await screen.findByText('Panne levée.')).toBeInTheDocument();
+    expect(await sysState('Banc API M221')).toBe('service');
+    await waitFor(() => expect(screen.queryByText('Variateur en défaut')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Résolues' }));
+    const done = within(await screen.findByRole('article'));
+    expect(done.getByText('Panne levée')).toBeInTheDocument();
+    expect(done.getByText('Variateur remplacé')).toBeInTheDocument();
+    expect(done.getByText(/levée après/)).toBeInTheDocument();
+    await userEvent.click(done.getByRole('button', { name: 'Supprimer' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByText('Panne supprimée.')).toBeInTheDocument();
+    expect((await api.select<{ title: string }>('faults')).map((x) => x.title)).toEqual(['Entrée I3 ne répond plus']);
+    expect(await api.select('fault_events')).toHaveLength(1);
+  });
+
+  it('lie la panne à un cours, au TP et à l’enseignant du cours', async () => {
+    const day = new Date(); const d = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+    await openWith('prof', 'pannes', async () => {
+      await api.insert('planning_cells', { day: d, group_code: '2PB1.1', part: 'M', seq: 1, label: 'Câblage coffret' });
+    });
+    await userEvent.selectOptions(await screen.findByLabelText('Système *'), 'Banc API M221');
+    await userEvent.type(screen.getByLabelText('Panne constatée *'), 'Contacteur collé');
+    const select = screen.getByLabelText('Cours concerné') as HTMLSelectElement;
+    await userEvent.selectOptions(select, Array.from(select.options).find((o) => /2PB1\.1 · Matin · Câblage coffret/.test(o.textContent ?? ''))!);
+    await userEvent.click(screen.getByRole('button', { name: 'Déclarer la panne' }));
+    expect(await screen.findByText(/Cours : .*2PB1\.1 · Matin/)).toBeInTheDocument();
+    const f = (await api.select<{ title: string; course_day: string; course_group: string; course_part: string; course_seq: number }>('faults')).find((x) => x.title === 'Contacteur collé')!;
+    expect([f.course_day, f.course_group, f.course_part, f.course_seq]).toEqual([d, '2PB1.1', 'M', 1]);
+  });
+
+  it('un lecteur voit les pannes mais ne peut ni en déclarer ni les lever', async () => {
+    await open('lecture', 'pannes');
+    expect(await screen.findByText('Entrée I3 ne répond plus')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Déclarer la panne' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lever la panne' })).toBeNull();
+  });
+});
+
 describe('fiches au modèle des documents Word', () => {
   it('saisit une fiche de séquence complète puis la relit avec le même plan', async () => {
     await open('prof', 'fiches');
