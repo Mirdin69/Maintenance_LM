@@ -5,6 +5,7 @@ import { useAct, useStore } from '@/state/store';
 import { LEVELS, byText, domainClass, domainLabel, levelOfGroup } from '@/lib/domain';
 import { GROUP_CODES } from '@/lib/domain';
 import { DAY_LONG, DAY_SHORT, addDays, fmtDate, fmtShort, iso, isoDow, mondayOf, parseISO, schoolYearBounds, schoolYearOf } from '@/lib/dates';
+import { parseBlocks, pfmpOn } from '@/lib/pfmpBlocks';
 import { isoWeek, monthBlocks, partsFor, periodOn, weekdaysFor } from '@/lib/calendar';
 import { CONFLICT_COLS, MAX_SEQ, PARTS, PART_LABEL, SPECIAL_LABELS, buildWarnings, cellKey, cellPatch, carouselOps, cellValue, copyWeekOps, courseTeachers, cellRoomId, cellRoomIds, hoursOf, indexCells, isMyCell, rowOfOp, weekNeeds, type CellOp } from '@/lib/semainier';
 import { usePersisted } from '@/hooks/usePersisted';
@@ -65,7 +66,8 @@ interface CommonProps {
 }
 
 function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrite }: CommonProps & { tps: Tp[]; from: string; to: string; level: Level; canWrite: boolean }) {
-  const { data, who } = useStore();
+  const { data, settings, who } = useStore();
+  const pfmpBlocks = useMemo(() => parseBlocks(settings.pfmp_blocks), [settings.pfmp_blocks]);
   const toast = useToast();
   const { profile } = useAuth();
   const act = useAct();
@@ -81,7 +83,9 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
   const warnings = useMemo(() => buildWarnings(data.planning_cells, tpById, new Map(data.systems.map((x) => [x.id, x]))), [data.planning_cells, tpById, data.systems]);
 
   /** Écrit des cases et permet d'annuler l'ensemble d'un geste */
-  const apply = (ops: CellOp[], ok?: string) => {
+  const apply = (allOps: CellOp[], ok?: string) => {
+    const ops = allOps.filter((o) => !o.value || !pfmpOn(o.day, o.group, pfmpBlocks));
+    if (ops.length < allOps.length) toast('Les cases en PFMP ne reçoivent pas de TP : elles ont été ignorées.');
     if (!ops.length) return;
     const before = ops.map((o) => ({ o, prev: cells.get(cellKey(o.day, o.group, o.part ?? 'J', o.seq ?? 1)) }));
     const run = async () => {
@@ -276,6 +280,8 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
                     <td className="k">{DAY_SHORT[dow - 1]}{part !== 'J' && !p && <span className="part-tag"> {part === 'M' ? 'matin' : 'ap.-midi'}</span>}</td>
                     <td className="k">{pi === 0 ? parseISO(d).getDate() : ''}</td>
                     {p ? <td colSpan={groups.length}>{p.label}</td> : groups.map((g) => {
+                      const pf = pfmpOn(d, g, pfmpBlocks);
+                      if (pf) return <td key={g} className="dim pfmp" title={`PFMP du ${fmtDate(pf.start)} au ${fmtDate(pf.end)}`}>PFMP</td>;
                       const n = seqsOf(d, g, part);
                       const mkey = `${d}|${g}|${part}`;
                       const mine = onlyMine && Array.from({ length: n }, (_, i) => cells.get(cellKey(d, g, part, i + 1))).some((c) => c?.tp_id && isMyCell(c, tpById.get(c.tp_id), profile));
@@ -368,7 +374,8 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
 }
 
 function Week({ groups, cells, weekdays, dayParts, tpById }: CommonProps & { tpById: Map<string, Tp> }) {
-  const { data, who } = useStore();
+  const { data, settings, who } = useStore();
+  const pfmpBlocks = useMemo(() => parseBlocks(settings.pfmp_blocks), [settings.pfmp_blocks]);
   const { profile } = useAuth();
   const [start, setStart] = useState(() => iso(mondayOf(new Date())));
   const [onlyMine, setOnlyMine] = useState(false);
@@ -427,6 +434,7 @@ function Week({ groups, cells, weekdays, dayParts, tpById }: CommonProps & { tpB
                       const k = d + part + seq;
                       const p = periodOn(d, data.calendar_periods);
                       if (p) return ri === 0 && first ? <td key={k} className="dim" rowSpan={6} colSpan={span}>{p.label}</td> : null;
+                      if (pfmpOn(d, g, pfmpBlocks)) return ri === 0 ? <td key={k} className="dim pfmp" rowSpan={6}>PFMP</td> : null;
                       const c = cells.get(cellKey(d, g, part, seq));
                       const tp = c?.tp_id ? tpById.get(c.tp_id) : undefined;
                       if (onlyMine && !isMyCell(c, tp, profile)) return <td key={k} className="dim">{ri === 0 ? '·' : ''}</td>;

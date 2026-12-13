@@ -3,6 +3,7 @@ import { useStore } from '@/state/store';
 import { COMPETENCES, CRITERIA, LEVELS } from '@/lib/domain';
 import { schoolYearBounds, schoolYearOf, fmtDate } from '@/lib/dates';
 import { STATE_LABEL, buildSynthese, parseTargets, type LevelState } from '@/lib/synthese';
+import { parseBlocks, pfmpOn } from '@/lib/pfmpBlocks';
 import { Empty, PageHead } from '@/components/ui';
 
 export const STATE_TONE: Record<LevelState, string> = { none: 'idle', bad: 'bad', warn: 'warn', ok: 'ok' };
@@ -13,7 +14,9 @@ export function useSynthese() {
   const from = settings.year_start || b0.from;
   const to = settings.year_end || b0.to;
   const targets = useMemo(() => parseTargets(settings.eval_targets), [settings.eval_targets]);
-  const levels = useMemo(() => buildSynthese(data.planning_cells, tpById, targets, from, to), [data.planning_cells, tpById, targets, from, to]);
+  const blocks = useMemo(() => parseBlocks(settings.pfmp_blocks), [settings.pfmp_blocks]);
+  const cells = useMemo(() => data.planning_cells.filter((c) => !pfmpOn(c.day, c.group_code, blocks)), [data.planning_cells, blocks]);
+  const levels = useMemo(() => buildSynthese(cells, tpById, targets, from, to), [cells, tpById, targets, from, to]);
   return { levels, targets, from, to };
 }
 

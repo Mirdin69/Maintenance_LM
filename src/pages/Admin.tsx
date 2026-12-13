@@ -16,12 +16,13 @@ import BudgetAdmin from './admin/BudgetAdmin';
 import History from './admin/History';
 import BilanAdmin from './admin/BilanAdmin';
 import { STUDENTS_OFF_TIP, studentsEnabled } from '@/lib/studentsFeature';
+import PfmpAdmin from './admin/PfmpAdmin';
 import EvalTargets from './admin/EvalTargets';
 import RgpdAdmin from './admin/RgpdAdmin';
 import DatabaseAdmin from './admin/DatabaseAdmin';
 import HeadcountAdmin from './admin/HeadcountAdmin';
 
-export const ADMIN_SECTIONS = ['comptes', 'systemes', 'eleves', 'salles', 'effectifs', 'outils', 'domaines', 'calendrier', 'horaires', 'apparence', 'textes', 'budget', 'historique', 'bilan', 'objectifs', 'rgpd', 'base'] as const;
+export const ADMIN_SECTIONS = ['comptes', 'systemes', 'eleves', 'salles', 'effectifs', 'outils', 'domaines', 'calendrier', 'horaires', 'pfmp', 'apparence', 'textes', 'budget', 'historique', 'bilan', 'objectifs', 'rgpd', 'base'] as const;
 type Section = (typeof ADMIN_SECTIONS)[number];
 
 export default function Admin() {
@@ -34,7 +35,7 @@ export default function Admin() {
     { id: 'comptes', label: pending ? `Comptes (${pending})` : 'Comptes', items: [{ id: 'comptes', label: pending ? `Comptes (${pending})` : 'Comptes' }] },
     { id: 'materiel', label: 'Matériel', items: [{ id: 'systemes', label: 'Systèmes' }, { id: 'salles', label: 'Salles' }, { id: 'outils', label: 'Outils' }] },
     { id: 'eleves', label: 'Élèves et groupes', items: [{ id: 'eleves', label: 'Élèves', off }, { id: 'effectifs', label: 'Effectifs' }, { id: 'domaines', label: 'Domaines' }] },
-    { id: 'calendrier', label: 'Dates et horaires', items: [{ id: 'calendrier', label: 'Calendrier' }, { id: 'horaires', label: 'Horaires de TP' }] },
+    { id: 'calendrier', label: 'Dates et horaires', items: [{ id: 'calendrier', label: 'Calendrier' }, { id: 'horaires', label: 'Horaires de TP' }, { id: 'pfmp', label: 'PFMP' }] },
     { id: 'gestion', label: 'Gestion', items: [{ id: 'budget', label: 'Budget' }, { id: 'bilan', label: 'Bilan' }, { id: 'objectifs', label: 'Objectifs d’évaluation' }] },
     { id: 'site', label: 'Site', items: [{ id: 'apparence', label: 'Apparence' }, { id: 'textes', label: 'Textes' }] },
     { id: 'donnees', label: 'Données', items: [{ id: 'historique', label: 'Historique' }, { id: 'rgpd', label: 'Confidentialité' }, { id: 'base', label: 'Base de données' }] },
@@ -59,6 +60,7 @@ export default function Admin() {
       {section === 'budget' && <BudgetAdmin />}
       {section === 'historique' && <History />}
       {section === 'bilan' && <BilanAdmin />}
+      {section === 'pfmp' && <PfmpAdmin />}
       {section === 'objectifs' && <EvalTargets />}
       {section === 'rgpd' && <RgpdAdmin />}
       {section === 'base' && <DatabaseAdmin />}

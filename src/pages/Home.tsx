@@ -8,17 +8,18 @@ import { buildOccurrences } from '@/lib/occupancy';
 import { addDays, fmtDate, fmtShort, iso, mondayOf, minToHM } from '@/lib/dates';
 import { PRIORITIES, MAINT_STATUS, PURCHASE_STATUS, SYSTEM_STATES, eur } from '@/lib/domain';
 import { Chip, Empty, PageHead } from '@/components/ui';
+import { parseBlocks, pfmpOn } from '@/lib/pfmpBlocks';
 import { STATE_TONE, useSynthese } from './Synthese';
 import { STATE_LABEL } from '@/lib/synthese';
 
 export default function Home({ go }: { go: (tab: string) => void }) {
   const syn = useSynthese();
-  const { data, roomById, systemById, tpById, who } = useStore();
+  const { data, settings, roomById, systemById, tpById, who } = useStore();
   const today = iso(new Date());
   const { profile, canWrite, isAdmin } = useAuth();
   const notes = useNotes();
   const mineToday = data.planning_cells
-    .filter((c) => c.day === today && c.tp_id && isMyCell(c, tpById.get(c.tp_id), profile))
+    .filter((c) => c.day === today && c.tp_id && !pfmpOn(c.day, c.group_code, parseBlocks(settings.pfmp_blocks)) && isMyCell(c, tpById.get(c.tp_id), profile))
     .sort((a, b) => a.group_code.localeCompare(b.group_code));
   const warnings = buildWarnings(data.planning_cells, tpById, systemById);
   const myMaint = data.maintenance.filter((m) => m.created_by === profile?.id && m.status !== 'done');
