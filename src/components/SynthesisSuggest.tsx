@@ -45,7 +45,7 @@ function SuggestRow({ tp, level, comp, settings, cells, periods }: { tp: Tp; lev
     if (!slot) return;
     const row = rowOfOp({ day: slot.day, group, part: slot.part, seq: 1, value: `tp:${tp.id}` });
     void act(() => api.upsert('planning_cells', [row], CONFLICT_COLS), {
-      ok: `${tp.code ?? tp.title} posé pour ${group} le ${fmtShort(slot.day)}.`, tables: ['planning_cells'],
+      ok: `${tp.code ?? tp.title} posé pour ${group} le ${fmtShort(slot.day)}`, tables: ['planning_cells'],
       undo: () => api.remove('planning_cells', { day: slot.day, group_code: group, part: slot.part, seq: 1 }),
     });
   };

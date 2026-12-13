@@ -1,3 +1,4 @@
+import { lastUndo } from './undo';
 import { effectiveTps } from '@/lib/subtp';
 import { saving } from './saving';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -137,6 +138,12 @@ export function useAct() {
         if (opts.tables?.length) await reload(opts.tables);
         saving.end(true);
         const undo = opts.undo;
+        if (undo) {
+          const run = async () => {
+            try { await undo(); if (opts.tables?.length) await reload(opts.tables); lastUndo.set(null); toast('Action annulée.'); } catch (e) { toast(friendlyError(e), 'bad'); }
+          };
+          lastUndo.set({ label: opts.ok ?? 'Dernière modification', run });
+        }
         if (opts.ok || undo) {
           toast(opts.ok ?? 'Modifié.', 'ok', undo ? {
             label: 'Annuler',
@@ -144,6 +151,7 @@ export function useAct() {
               try {
                 await undo();
                 if (opts.tables?.length) await reload(opts.tables);
+                lastUndo.set(null);
                 toast('Action annulée.');
               } catch (e) {
                 toast(friendlyError(e), 'bad');

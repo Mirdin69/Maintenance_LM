@@ -604,3 +604,12 @@ select.pc-room { width: 100%; margin-top: 2px; font-size: 0.72rem; padding: 1px 
 .course:hover .bilan-chk, .course:focus-within .bilan-chk, .bilan-chk.on { opacity: 1; }
 .bilan-chk.on { color: #3730a3; font-weight: 600; }
 @media (hover: none) { .bilan-chk { opacity: .8; } }
+
+/* Téléphone : première colonne des tableaux larges figée, bulles plus compactes */
+@media (max-width: 700px) {
+  .scroll .tbl th:first-child, .scroll .tbl td:first-child { position: sticky; left: 0; background: #fff; z-index: 1; }
+  table.sem th, table.sem td { padding: 4px 6px; }
+  .bubble { font-size: .85rem; padding: 6px 12px; }
+  .row.between { flex-wrap: wrap; gap: 6px; }
+}
+.suggest-row .row { flex-wrap: nowrap; }

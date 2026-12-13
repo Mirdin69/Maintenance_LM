@@ -33,6 +33,11 @@ export default function Home({ go }: { go: (tab: string) => void }) {
     return { week: w.occs, todayOccs: w.occs.filter((o) => o.date === today) };
   }, [data.timetable_slots, data.sessions, weekFrom, weekTo, today]);
 
+  const pfmpBlocks = parseBlocks(settings.pfmp_blocks);
+  const myWeek = data.planning_cells
+    .filter((c) => c.day >= weekFrom && c.day <= weekTo && c.tp_id && !pfmpOn(c.day, c.group_code, pfmpBlocks) && isMyCell(c, tpById.get(c.tp_id), profile))
+    .sort((a, b) => a.day.localeCompare(b.day) || (a.part ?? 'J').localeCompare(b.part ?? 'J') || a.group_code.localeCompare(b.group_code));
+  const myWeekProblems = [...new Set(myWeek.flatMap((c) => tpById.get(c.tp_id!)?.system_ids ?? []))].map((id) => systemById.get(id)).filter((s) => s && s.state !== 'service');
   const down = data.systems.filter((s) => s.state !== 'service');
   const openM = data.maintenance
     .filter((m) => m.status !== 'done')
@@ -69,6 +74,22 @@ export default function Home({ go }: { go: (tab: string) => void }) {
               <div key={n.key} className="row between"><span className={`chip ${n.tone === 'info' ? 'idle' : n.tone}`}>{n.text}</span><button className="btn ghost sm" onClick={() => go(n.tab)}>Ouvrir</button></div>
             ))}</div>
           ) : <p className="muted">Rien en attente.</p>}
+        </section>
+      )}
+      {canWrite && (
+        <section className="panel" aria-label="Ma semaine">
+          <h2>Ma semaine</h2>
+          {myWeek.length ? (
+            <div className="stack">
+              {myWeek.map((c) => { const tp = tpById.get(c.tp_id!)!; return (
+                <div key={`${c.day}${c.group_code}${c.part}${c.seq}`} className="row between">
+                  <span><b>{fmtShort(c.day)}</b>{c.part && c.part !== 'J' ? ` ${c.part === 'M' ? 'matin' : 'après-midi'}` : ''} · {c.group_code} · {tp.code ?? tp.title}<span className="muted small"> {tp.title}</span>{c.bilan && <span className="chip idle"> + bilan</span>}</span>
+                </div>); })}
+            </div>
+          ) : <p className="muted">Aucun de vos cours cette semaine.</p>}
+          {myWeekProblems.length > 0 && (
+            <p className="small"><span className="chip warn">⚠ Systèmes non disponibles dans vos TP</span> {myWeekProblems.map((s) => `${s!.name} (${SYSTEM_STATES[s!.state as keyof typeof SYSTEM_STATES]?.label ?? s!.state})`).join(', ')}</p>
+          )}
         </section>
       )}
       {canWrite && (

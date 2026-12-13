@@ -8,10 +8,12 @@ const GUIDE: Array<{ title: string; body: string[] }> = [
   { title: 'Planifier', body: [
     'Semainier : une ligne par jour, une colonne par groupe. Choisissez un TP ou une activité dans la case ; l’enregistrement est immédiat et « Annuler » apparaît juste après. Glissez la poignée ⠿ pour copier une case (avec Maj : la déplacer) ; « Copier une semaine » recopie toute une semaine vers une autre.',
     'Les ⚠ signalent un système qui n’est pas en service (câblage, dépannage pédagogique, panne) ou demandé par deux groupes le même jour. « Besoins matériel » liste, pour une semaine, les systèmes et outils à préparer.',
+    'Séance bilan : cochez « Bilan » sous une case du semainier, seule ou en parallèle d’un TP, et choisissez les compétences évaluées (celles du TP par défaut). Les bilans comptent dans la synthèse. Le menu des TP se filtre avec le champ « Filtrer les TP des listes », et les 5 TP les plus récents sont en tête.',
     'Emploi du temps et Occupation : les créneaux par salle et les conflits. Planning des TP : séances, utilisation des systèmes et rotations des groupes.',
   ] },
   { title: 'Pédagogie', body: [
     'Catalogue des TP : tous les TP par niveau, avec objectif, enseignant, systèmes, outils, compétences et documents. Fiches : fiches séquence et séance, avec documents joints. Une séance se rattache à sa séquence. « Dupliquer » repart d’une fiche existante.',
+    'Synthèse des compétences : combien de séances du semainier travaillent chaque compétence, par niveau et par classe, comparé aux objectifs de l’administration. En Seconde, chaque compétence MELEC est associée à sa compétence commune TNE (C1 ↔ CC1…) et une synthèse TNE séparée est donnée. Sous un manque, « Que poser pour combler les manques ? » propose des TP du catalogue et les pose dans la prochaine case libre du groupe.',
     'Banque : les TP et fiches cochés « Ressource réutilisable ». Suivi des élèves : acquisition par TP ou par compétence. PFMP : entreprises, périodes, visites.',
     'Documents : déposez des PDF, Word, Excel, PowerPoint ou OpenDocument (10 Mo au plus) ou collez un lien Drive. L’aperçu s’affiche pour les PDF, .docx et .xlsx.',
   ] },
@@ -22,11 +24,15 @@ const GUIDE: Array<{ title: string; body: string[] }> = [
   ] },
   { title: 'Administration (gestionnaires)', body: [
     'Comptes (validation des @lamache.org), systèmes, élèves, salles, outils, calendrier (vacances, jours affichés par niveau), apparence (titre, logos), textes des onglets, budget, historique et bilan de l’année.',
+    'Objectifs d’évaluation : nombre de séances par compétence et par niveau (et par famille TNE en Seconde). Les bulles de l’accueil sont rouges s’il manque des séances, orange si l’objectif est tout juste atteint, vertes s’il est dépassé. PFMP : les dates par niveau ou par groupe remplissent le semainier de « PFMP » et y interdisent la pose de TP.',
     'L’historique garde les modifications des 400 derniers jours et permet de revenir en arrière.',
   ] },
 ];
 
 const FAQ: Array<[string, string]> = [
+  ['Pourquoi une bulle est-elle rouge sur l’accueil ?', 'Au moins une compétence a moins de séances posées au semainier que l’objectif fixé dans Administration, Objectifs d’évaluation. On retient la classe la moins servie du niveau. Ouvrez la synthèse pour voir laquelle, puis « Que poser pour combler les manques ? ».'],
+  ['Comment prévoir une évaluation (bilan) ?', 'Sous une case du semainier, cochez « Bilan ». La case peut ne contenir que le bilan, ou l’ajouter à un TP. Choisissez les compétences évaluées ; sans choix, ce sont celles du TP.'],
+  ['Mes élèves sont en PFMP, que faire au semainier ?', 'Administration, PFMP : indiquez le niveau ou le groupe et les dates. Le semainier affiche « PFMP » et refuse les TP sur ces dates.'],
   ['Je ne vois pas le bouton pour modifier.', 'Votre compte est en lecture seule ou en attente de validation. Un gestionnaire peut changer votre rôle dans Administration, Comptes.'],
   ['J’ai supprimé quelque chose par erreur.', 'Demandez à un gestionnaire : Administration, Historique, « Annuler » sur la ligne concernée. Pour une case du semainier, utilisez « Annuler » dans le message qui s’affiche juste après.'],
   ['Mon fichier est refusé.', 'Les formats acceptés sont PDF, Word, Excel, PowerPoint et OpenDocument, 10 Mo au plus. Les images (systèmes, outils, logos) : PNG, JPEG, WebP ou GIF, 5 Mo au plus.'],

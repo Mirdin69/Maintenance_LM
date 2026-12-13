@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/state/auth';
 import { useAct, useStore } from '@/state/store';
-import { COMPETENCES, LEVELS, byText, domainClass, domainLabel, levelOfGroup } from '@/lib/domain';
+import { useLastUndo } from '@/state/undo';
+import { COMPETENCES, LEVELS, normalize, byText, domainClass, domainLabel, levelOfGroup } from '@/lib/domain';
 import { GROUP_CODES } from '@/lib/domain';
 import { DAY_LONG, DAY_SHORT, addDays, fmtDate, fmtShort, iso, isoDow, mondayOf, parseISO, schoolYearBounds, schoolYearOf } from '@/lib/dates';
 import { parseBlocks, pfmpOn } from '@/lib/pfmpBlocks';
@@ -26,7 +27,7 @@ const VIEWS: readonly View[] = ['annee', 'semaine', 'lundi', 'besoins', 'mes'];
 export default function Semainier() {
   const { data, settings, who } = useStore();
   const { canWrite } = useAuth();
-  const [view, setView] = usePersisted<View>('sem-view', 'annee', VIEWS);
+  const [view, setView] = usePersisted<View>('sem-view', typeof window !== 'undefined' && window.innerWidth < 700 ? 'semaine' : 'annee', VIEWS);
   const [level, setLevel] = usePersisted<Level>('sem-level', 'Seconde', LEVELS);
 
   const groups = GROUP_CODES.filter((g) => levelOfGroup(g) === level);
@@ -76,6 +77,21 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
   const sequences = useMemo(() => (level === 'Première' ? data.fiches.filter((f) => f.kind === 'sequence' && (!f.level || f.level === level)).sort(byText((f) => f.title)) : []), [data.fiches, level]);
   const months = useMemo(() => monthBlocks(from, to, weekdays), [from, to, weekdays]);
   const [onlyMine, setOnlyMine] = useState(false);
+  const [tpQ, setTpQ] = useState('');
+  const undoable = useLastUndo();
+  /** TP du menu des cases : filtrés par la recherche, la valeur déjà choisie restant toujours listée */
+  const q = normalize(tpQ);
+  const menuTps = (current: string | null | undefined) => tps.filter((t) => t.id === current || !q || normalize([t.code, t.title, t.objective, t.competences.join(' ')].filter(Boolean).join(' ')).includes(q));
+  /** Les 5 TP les plus récemment posés pour ce niveau (jusqu'à dans une semaine) */
+  const recents = useMemo(() => {
+    const limit = iso(addDays(new Date(), 7));
+    const seen: string[] = [];
+    for (const c of [...data.planning_cells].filter((x) => x.tp_id && x.day <= limit && groups.includes(x.group_code)).sort((a, b) => b.day.localeCompare(a.day))) {
+      if (!seen.includes(c.tp_id!) && tps.some((t) => t.id === c.tp_id)) seen.push(c.tp_id!);
+      if (seen.length === 5) break;
+    }
+    return seen.map((id) => tps.find((t) => t.id === id)!);
+  }, [data.planning_cells, groups, tps]);
   const thisMonth = iso(new Date()).slice(0, 7);
   const [month, setMonth] = useState(() => (months.some((m) => m.key === thisMonth) ? thisMonth : ''));
   const shownMonths = month ? months.filter((m) => m.key === month) : months;
@@ -247,6 +263,8 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
             </select>
           </label>
           <label className="row"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Repérer mes cours</label>
+          {canWrite && <input className="in" type="search" aria-label="Filtrer les TP des listes" placeholder="Filtrer les TP des listes…" value={tpQ} onChange={(e) => setTpQ(e.target.value)} />}
+          {canWrite && undoable && <button className="btn ghost sm" onClick={() => void undoable.run()} title={`Annuler : ${undoable.label}`}>↶ Annuler la dernière modification</button>}
         </div>
         <div className="row">
           <button className="btn ghost sm" onClick={exportCsv}>Exporter en CSV</button>
@@ -316,7 +334,8 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
                                   <option value="">—</option>
                                   {c?.tp_id && !tp && <option value={`tp:${c.tp_id}`}>(TP d’un autre niveau)</option>}
                                   {sequences.length > 0 && <optgroup label="Séquences">{sequences.map((f) => <option key={f.id} value={`lab:${f.title.slice(0, 60)}`}>{f.title}</option>)}</optgroup>}
-                                  <optgroup label="TP">{tps.map((t) => <option key={t.id} value={`tp:${t.id}`}>{t.code ?? t.title}</option>)}</optgroup>
+                                  {!q && recents.length > 0 && <optgroup label="Récents">{recents.map((t) => <option key={t.id} value={`tp:${t.id}`}>{t.code ?? t.title}</option>)}</optgroup>}
+                                  <optgroup label="TP">{menuTps(c?.tp_id).map((t) => <option key={t.id} value={`tp:${t.id}`}>{t.code ?? t.title}</option>)}</optgroup>
                                   <optgroup label="Autres">
                                     {SPECIAL_LABELS.map((l) => <option key={l} value={`lab:${l}`}>{l}</option>)}
                                     {c?.label && !known && !sequences.some((f) => f.title.slice(0, 60) === c.label) && <option value={`lab:${c.label}`}>{c.label}</option>}
