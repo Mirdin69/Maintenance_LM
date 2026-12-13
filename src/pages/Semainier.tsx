@@ -28,7 +28,7 @@ const VIEWS: readonly View[] = ['annee', 'semaine', 'jour', 'besoins', 'mes'];
 export default function Semainier() {
   const { data, settings, who } = useStore();
   const { canWrite, profile } = useAuth();
-  const [minePref, setMinePref] = usePersisted<'oui' | 'non'>('sem-mine', 'oui', ['oui', 'non']);
+  const [minePref, setMinePref] = usePersisted<'oui' | 'non'>('sem-mine', 'non', ['oui', 'non']);
   const onlyMine = minePref === 'oui' && !!profile;
   const [view, setView] = usePersisted<View>('sem-view', typeof window !== 'undefined' && window.innerWidth < 700 ? 'semaine' : 'annee', VIEWS);
   const [level, setLevel] = usePersisted<Level>('sem-level', 'Seconde', LEVELS);

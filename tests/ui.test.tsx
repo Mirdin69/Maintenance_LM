@@ -13,7 +13,7 @@ const open = async (as: string, tab: string, studentsOn = true) => {
 
 beforeEach(() => {
   window.localStorage.clear();
-  window.localStorage.setItem('parc:sem-mine', 'non'); // les tests voient tous les TP, sauf ceux qui testent la case « Mes TP uniquement »
+  window.localStorage.setItem('parc:cat-mine', 'non'); // les tests voient tous les TP, sauf ceux qui testent la case « Mes TP uniquement »
   window.location.hash = '';
 });
 
@@ -1137,13 +1137,23 @@ describe('jour dédié par niveau et « Mes TP uniquement »', () => {
     await waitFor(() => expect((screen.getByLabelText('Activité, 1PB1.1, 07:45') as HTMLSelectElement).value).toBe('lab:Technologie'));
     expect((screen.getByLabelText('Activité, 1PB2, 07:45') as HTMLSelectElement).value).toBe('lab:Technologie');
   });
-  it('la case « Mes TP uniquement » est cochée par défaut et se décoche', async () => {
-    window.localStorage.removeItem('parc:sem-mine');
+  it('« Mes TP uniquement » : décochée par défaut dans le semainier, cochée dans le catalogue', async () => {
+    window.localStorage.removeItem('parc:cat-mine');
     await open('prof', 'semainier');
     const box = (await screen.findByLabelText('Mes TP uniquement')) as HTMLInputElement;
-    expect(box.checked).toBe(true);
-    await userEvent.click(box);
     expect(box.checked).toBe(false);
+    await userEvent.click(box);
+    expect(box.checked).toBe(true);
+  });
+  it('catalogue : « Mes TP uniquement » est cochée par défaut et masque les TP des autres', async () => {
+    window.localStorage.removeItem('parc:cat-mine');
+    await open('prof', 'catalogue');
+    const box = (await screen.findByLabelText('Mes TP uniquement')) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    const count = () => Number(/\((\d+)/.exec(screen.getAllByRole('heading', { name: /^Catalogue \(/ })[0].textContent ?? '')?.[1]);
+    const mine = count();
+    await userEvent.click(box);
+    await waitFor(() => expect(count()).toBeGreaterThan(mine));
   });
 });
 

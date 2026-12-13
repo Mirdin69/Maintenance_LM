@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/state/auth';
+import { isMine } from '@/lib/semainier';
+import { usePersisted } from '@/hooks/usePersisted';
 import { useAct, useStore } from '@/state/store';
 import { CC_LABELS, COMPETENCES, CRITERIA, DOMAINS, LEVELS, C_TO_CCFAMILY, ccItemsOfC, criterionCode, criterionComp, criterionLabel, sortCriteria } from '@/lib/domain';
 import type { Level, Tp } from '@/lib/types';
@@ -13,7 +15,9 @@ import { asDocs, cleanDocs, dropFiles, orphanPaths, type Doc } from '@/lib/docs'
 
 export default function Catalogue() {
   const { data, systemById, who } = useStore();
-  const { canWrite, isAdmin } = useAuth();
+  const { canWrite, isAdmin, profile } = useAuth();
+  const [minePref, setMinePref] = usePersisted<'oui' | 'non'>('cat-mine', 'oui', ['oui', 'non']);
+  const onlyMine = minePref === 'oui' && !!profile;
   const act = useAct();
   const [formKey, setFormKey] = useState(0);
   const [editing, setEditing] = useState<Tp | null>(null);
@@ -50,7 +54,7 @@ export default function Catalogue() {
   };
 
   const teacherName = (t: Tp) => (t.teacher_id ? who(t.teacher_id) : t.teacher_label ?? '');
-  const list = sortTps(filterTps(data.tps, filters, teacherName), sort.key, sort.dir, teacherName);
+  const list = sortTps(filterTps(data.tps, filters, teacherName), sort.key, sort.dir, teacherName).filter((t) => !onlyMine || isMine(t, profile));
   // Enseignants proposés dans le filtre : ceux qui ont au moins un TP
   const teacherOptions = [...new Map(data.tps.filter((t) => teacherKey(t)).map((t) => [teacherKey(t), teacherName(t)])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr'));
   const usedDomains = [...new Set(data.tps.map((t) => t.domain))];
@@ -145,9 +149,10 @@ export default function Catalogue() {
             </div>
             <p className="muted small">Le TP doit travailler toutes les compétences cochées.</p>
           </details>
+          {profile && <label className="row" title="Décochée, vous voyez aussi les TP des autres enseignants"><input type="checkbox" checked={minePref === 'oui'} onChange={(e) => setMinePref(e.target.checked ? 'oui' : 'non')} /> Mes TP uniquement</label>}
           {isFiltered(filters) && <button type="button" className="btn ghost sm" onClick={() => setFilters(NO_FILTER)}>Réinitialiser les filtres</button>}
         </div>
-        {list.length === 0 ? <Empty>{isFiltered(filters) ? 'Aucun TP ne correspond à cette recherche.' : 'Aucun TP.'}</Empty> : (
+        {list.length === 0 ? <Empty>{isFiltered(filters) || onlyMine ? `Aucun TP ne correspond à cette recherche.${onlyMine ? ' Décochez « Mes TP uniquement » pour voir ceux des autres enseignants.' : ''}` : 'Aucun TP.'}</Empty> : (
           <div className="scroll"><table className="tbl">
             <thead><tr>{th('code', 'TP')}{th('level', 'Niveau')}{th('teacher', 'Enseignant')}{th('hours', 'Durée', true)}<th>Systèmes</th>{th('competences', 'Compétences')}<th>Documents</th>{canWrite && <th />}</tr></thead>
             <tbody>{list.map((t) => (
