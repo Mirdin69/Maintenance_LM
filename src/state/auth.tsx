@@ -12,6 +12,11 @@ interface AuthState {
   isAdmin: boolean;
   /** Peut créer et modifier des données (gestionnaire ou enseignant) */
   canWrite: boolean;
+  /** Compte du gestionnaire quand il regarde l'application avec la vue d'un autre utilisateur */
+  realProfile: Profile | null;
+  /** Vue d'un autre utilisateur en cours (lecture seule), sinon null */
+  viewingAs: Profile | null;
+  viewAs: (id: string | null) => Promise<void>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -22,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(api.configured ? 'loading' : 'misconfigured');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [viewed, setViewed] = useState<Profile | null>(null);
   const touched = useRef<string | null>(null);
 
   const loadProfile = useCallback(async (u: AuthUser | null, attempt = 0) => {
@@ -82,14 +88,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [status, user, loadProfile]);
 
+  const realAdmin = status === 'ready' && profile?.role === 'admin';
+  const viewing = realAdmin && viewed && viewed.id !== profile?.id ? viewed : null;
+  const viewAs = useCallback(async (id: string | null) => {
+    if (!id) { setViewed(null); return; }
+    const rows = await api.select<Profile>('profiles', { eq: { id } });
+    setViewed(rows[0] ?? null);
+  }, []);
+
   const value = useMemo<AuthState>(
     () => ({
       status,
       user,
-      profile,
-      isAdmin: status === 'ready' && profile?.role === 'admin',
-      canWrite: status === 'ready' && (profile?.role === 'admin' || profile?.role === 'prof'),
+      profile: viewing ?? profile,
+      realProfile: profile,
+      viewingAs: viewing,
+      viewAs,
+      isAdmin: status === 'ready' && (viewing ?? profile)?.role === 'admin',
+      // En vue d'un autre utilisateur, tout est en lecture seule : rien n'est modifié sous son nom
+      canWrite: status === 'ready' && !viewing && (profile?.role === 'admin' || profile?.role === 'prof'),
       signOut: async () => {
+        setViewed(null);
         await api.auth.signOut();
         setProfile(null);
         setUser(null);
@@ -97,7 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       refreshProfile: () => loadProfile(user),
     }),
-    [status, user, profile, loadProfile],
+    [status, user, profile, viewing, viewAs, loadProfile],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

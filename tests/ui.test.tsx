@@ -1146,3 +1146,22 @@ describe('jour dédié par niveau et « Mes TP uniquement »', () => {
     expect(box.checked).toBe(false);
   });
 });
+
+describe('vue d’un autre utilisateur', () => {
+  it('un gestionnaire voit l’application comme un enseignant, en lecture seule, et revient à sa vue', async () => {
+    await open('admin', 'accueil');
+    await screen.findByText('Tableau de bord'); await userEvent.click(document.querySelector('.user-btn')!);
+    const sel = await screen.findByLabelText('Voir comme un autre utilisateur') as HTMLSelectElement;
+    const prof = [...sel.options].find((o) => /Enseignant/.test(o.textContent ?? ''))!;
+    await userEvent.selectOptions(sel, prof.value);
+    expect(await screen.findByText(/lecture seule : rien n’est modifié/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Administration' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Revenir à ma vue' }));
+    await waitFor(() => expect(screen.queryByText(/lecture seule : rien n’est modifié/)).toBeNull());
+  });
+  it('un enseignant n’a pas ce choix', async () => {
+    await open('prof', 'accueil');
+    await screen.findByText('Tableau de bord'); await userEvent.click(document.querySelector('.user-btn')!);
+    expect(screen.queryByLabelText('Voir comme un autre utilisateur')).toBeNull();
+  });
+});

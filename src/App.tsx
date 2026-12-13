@@ -280,7 +280,8 @@ function PrintHead() {
 
 /** Compte : nom, rôle, changement du nom affiché et déconnexion, regroupés dans un menu */
 function UserMenu({ onPassword, onIdea }: { onPassword: () => void; onIdea: () => void }) {
-  const { profile, isAdmin, signOut, refreshProfile } = useAuth();
+  const { realProfile, viewingAs, viewAs, signOut, refreshProfile } = useAuth();
+  const { data } = useStore();
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -301,19 +302,28 @@ function UserMenu({ onPassword, onIdea }: { onPassword: () => void; onIdea: () =
   return (
     <div className="usermenu" ref={ref}>
       <button type="button" className="btn sm user-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="avatar" aria-hidden="true">{displayName(profile).trim().charAt(0).toUpperCase()}</span>
-        <span className="user-name">{displayName(profile)}</span> <span aria-hidden="true">▾</span>
+        <span className="avatar" aria-hidden="true">{displayName(realProfile).trim().charAt(0).toUpperCase()}</span>
+        <span className="user-name">{displayName(realProfile)}</span> <span aria-hidden="true">▾</span>
       </button>
       {open && (
         <div className="user-pop" role="menu">
-          <div className="user-id"><b>{displayName(profile)}</b><span className="muted small">{profile?.email}</span><Chip tone={isAdmin ? 'ok' : 'idle'}>{ROLES[profile!.role]}</Chip></div>
+          <div className="user-id"><b>{displayName(realProfile)}</b><span className="muted small">{realProfile?.email}</span><Chip tone={realProfile?.role === 'admin' ? 'ok' : 'idle'}>{ROLES[realProfile!.role]}</Chip></div>
           {edit ? (
             <form className="stack" onSubmit={saveName}>
-              <input className="in" name="name" aria-label="Votre nom affiché" autoFocus defaultValue={profile?.full_name ?? ''} placeholder={displayName(profile)} maxLength={60} />
+              <input className="in" name="name" aria-label="Votre nom affiché" autoFocus defaultValue={realProfile?.full_name ?? ''} placeholder={displayName(realProfile)} maxLength={60} />
               <div className="row"><button className="btn sm" type="submit">Enregistrer</button><button className="btn ghost sm" type="button" onClick={() => setEdit(false)}>Annuler</button></div>
             </form>
           ) : (
             <button type="button" role="menuitem" className="menu-item" onClick={() => setEdit(true)}>Modifier mon nom affiché</button>
+          )}
+          {realProfile?.role === 'admin' && (
+            <label className="stack small">
+              Voir comme…
+              <select className="in" aria-label="Voir comme un autre utilisateur" value={viewingAs?.id ?? ''} onChange={(e) => { void viewAs(e.target.value || null); setOpen(false); }}>
+                <option value="">Ma propre vue</option>
+                {data.profiles.filter((p) => p.active && p.id !== realProfile.id).map((p) => <option key={p.id} value={p.id}>{displayName(p)} ({ROLES[p.role]})</option>)}
+              </select>
+            </label>
           )}
           <button type="button" role="menuitem" className="menu-item" onClick={() => { setOpen(false); onIdea(); }}>Proposer une idée</button>
           <button type="button" role="menuitem" className="menu-item" onClick={() => { setOpen(false); onPassword(); }}>Mot de passe</button>
@@ -325,7 +335,7 @@ function UserMenu({ onPassword, onIdea }: { onPassword: () => void; onIdea: () =
 }
 
 function Shell() {
-  const { isAdmin, canWrite, user } = useAuth();
+  const { isAdmin, canWrite, user, viewingAs, viewAs } = useAuth();
   const { loading, error, settings } = useStore();
   const studentsOn = studentsEnabled(settings);
   const off = (t: string) => !studentsOn && STUDENT_TABS.has(t);
@@ -406,6 +416,12 @@ function Shell() {
       )}
       {pwd && <PasswordDialog first={!user?.hasPassword} onClose={() => setPwd(false)} />}
       {fault && <ReportFault onClose={() => setFault(false)} />}
+      {viewingAs && (
+        <div className="notice no-print" role="status">
+          <span>Vue de <b>{displayName(viewingAs)}</b> ({ROLES[viewingAs.role]}) — lecture seule : rien n’est modifié.</span>
+          <button type="button" className="btn sm" onClick={() => void viewAs(null)}>Revenir à ma vue</button>
+        </div>
+      )}
       <main>
         {error && <div className="alert" role="alert">Chargement impossible : {error}</div>}
         {loading ? (

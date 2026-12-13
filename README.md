@@ -65,6 +65,8 @@ Application web pour les enseignants du bac pro MELEC : parc de systèmes, **sal
 - **Plusieurs cours dans une demi-journée** : dans le semainier, le bouton *+ cours* sous une case remplie ajoute un cours (jusqu'à 4) avec son TP et sa salle ; ✕ le retire. Les cours se partagent à parts égales le poids de la demi-journée (répartition annuelle) et sa durée (occupation des salles). La vue Semaine affiche une colonne par cours.
 - **Matin et après-midi différents** : pour un jour, choisir *Matin et après-midi* dans Calendrier donne deux lignes, chacune avec ses cours.
 
+- **Voir comme un autre utilisateur** (gestionnaire) : menu du compte > « Voir comme… ». L'application s'affiche comme la verrait cet utilisateur (onglets, « Mes TP uniquement », accueil), en **lecture seule** ; un bandeau rappelle la vue et permet de « Revenir à ma vue ».
+
 ### Planning du jour dédié, plage par plage
 - **Un onglet par niveau** : *Lundi* pour la Seconde (séances de 55 min, matin ou après-midi), *Mardi* pour la Première (4 plages : 7h45-8h40, 8h40-9h35, 9h50-10h45, 10h45-11h40), *Mercredi* pour la Terminale (2 plages de 2 h : 7h45-9h35 pour 2 groupes et 2 enseignants, 9h50-11h40 pour 1 groupe ; un dépassement est refusé).
 - **Première : heure de technologie commune** : la case « 1re heure : Technologie (commune aux groupes) » remplit la première plage de tous les groupes ; la rotation (carrousel) reprend à la plage suivante. Chaque plage reste personnalisable (REM cours / TD / TP, TP du catalogue, texte libre).
