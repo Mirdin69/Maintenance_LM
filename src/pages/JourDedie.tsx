@@ -12,8 +12,8 @@ import { domainClass, domainLabel } from '@/lib/domain';
 import type { Level, Part, Session, Tp } from '@/lib/types';
 import { Seg } from '@/components/ui';
 
-type Mode = 'carrousel' | 'construire';
-const MODES: readonly Mode[] = ['carrousel', 'construire'];
+type Mode = 'carrousel' | 'bloc' | 'construire';
+const MODES: readonly Mode[] = ['carrousel', 'bloc', 'construire'];
 const SIDE: readonly Exclude<Part, 'J'>[] = ['M', 'A'];
 
 const valueOf = (s: Session): string => (s.tp_id ? `tp:${s.tp_id}` : s.label ? `lab:${s.label}` : '');
@@ -26,7 +26,9 @@ export function JourDedie({ onlyMine, groups, tps, level, canWrite }: { onlyMine
   const cfg = DAY_CFG[level];
   const dn = cfg.name.toLowerCase();
   const [modePref, setMode] = usePersisted<Mode>('jour-mode', 'carrousel', MODES);
-  const mode: Mode = cfg.carousel ? modePref : 'construire';
+  const allowed: Mode[] = level === 'Seconde' ? ['carrousel', 'construire'] : level === 'Première' ? ['carrousel', 'bloc', 'construire'] : ['construire'];
+  const mode: Mode = allowed.includes(modePref) ? modePref : allowed[0];
+  const follows = mode === 'carrousel' || mode === 'bloc'; // la première séance décide des suivantes
   const [partPref, setPart] = usePersisted<Exclude<Part, 'J'>>('jour-part', 'M', SIDE);
   const part: Exclude<Part, 'J'> = cfg.parts.includes(partPref) ? partPref : cfg.parts[0];
   const [date, setDate] = usePersisted<string>('jour-date', iso(mondayOf(new Date())));
@@ -59,13 +61,11 @@ export function JourDedie({ onlyMine, groups, tps, level, canWrite }: { onlyMine
   const common = cfg.common && (existing.length ? storedCommon : commonPref === 'oui');
   const off1 = common ? 1 : 0; // la rotation commence après l'heure commune
   /** Applique la rotation aux séances suivantes la première (hors heure commune) */
-  const rotate = (g: Grid): Grid => {
-    const rest = carouselGrid(g[off1] ?? [], periods.length - off1);
-    return [...g.slice(0, off1), ...rest];
-  };
+  const spread = (first: Array<Station | null>): Grid => (mode === 'bloc' ? Array.from({ length: periods.length - off1 }, () => [...first]) : carouselGrid(first, periods.length - off1));
+  const rotate = (g: Grid): Grid => [...g.slice(0, off1), ...spread(g[off1] ?? [])];
   const withCommon = (g: Grid): Grid => g.map((r, b) => (b === 0 && common ? groups.map((_, gi) => ({ teacherId: r[gi]?.teacherId ?? null, teacherLabel: r[gi]?.teacherLabel ?? null, roomId: r[gi]?.roomId ?? null, value: `lab:${COMMON_LABEL}` })) : r));
   const isProposal = !existing.length && proposal.some((r) => r.some((s) => !emptyStation(s)));
-  const grid: Grid = isProposal ? (common ? withCommon(rotate(proposal)) : proposal) : stored;
+  const grid: Grid = isProposal ? (common || mode === 'bloc' ? withCommon([...(common ? [[]] : []), ...spread(proposal[0] ?? [])]) : proposal) : stored;
 
   const commit = (next: Grid, ok: string) => {
     const replaced = new Set(existing.map((s) => s.id));
@@ -95,7 +95,7 @@ export function JourDedie({ onlyMine, groups, tps, level, canWrite }: { onlyMine
     const next: Grid = grid.map((r) => [...r]);
     const cur = next[b][g] ?? { teacherId: null, roomId: null, value: '' };
     next[b][g] = { ...cur, ...patch };
-    if (mode === 'carrousel' && b === off1) return commit(rotate(next), 'Première séance enregistrée, rotation appliquée aux suivantes.');
+    if (follows && b === off1) return commit(rotate(next), mode === 'bloc' ? 'Séance enregistrée, reconduite sur toutes les plages.' : 'Première séance enregistrée, rotation appliquée aux suivantes.');
     if (common && b === 0 && patch.value !== undefined) return commit(withCommon(next), 'Séance enregistrée.');
     return commit(next, 'Séance enregistrée.');
   };
@@ -107,7 +107,7 @@ export function JourDedie({ onlyMine, groups, tps, level, canWrite }: { onlyMine
     let next: Grid = grid.map((r) => [...r]);
     if (on) {
       // la première plage devient la technologie commune ; la rotation reprend à la plage suivante
-      if (!existing.length && mode === 'carrousel') next = [next[0], ...carouselGrid(next[0], periods.length - 1)];
+      if (!existing.length && follows) next = [next[0], ...spread(next[0])];
       const row0 = next[0].map((s) => ({ teacherId: s?.teacherId ?? null, teacherLabel: s?.teacherLabel ?? null, roomId: s?.roomId ?? null, value: `lab:${COMMON_LABEL}` }));
       next[0] = groups.map((_, gi) => row0[gi] ?? { teacherId: null, roomId: null, value: `lab:${COMMON_LABEL}` });
       return commit(next, 'Heure de technologie commune enregistrée.');
@@ -151,12 +151,14 @@ export function JourDedie({ onlyMine, groups, tps, level, canWrite }: { onlyMine
         <label className="row">{cfg.name} <input className="in" type="date" value={monday} onChange={(e) => e.target.value && setDate(iso(mondayOf(parseISO(e.target.value))))} /></label>
         <button type="button" className="btn ghost sm" aria-label={`${cfg.name} suivant`} onClick={() => setDate(iso(addDays(parseISO(week), 7)))}>›</button>
         {cfg.parts.length > 1 && <Seg<Exclude<Part, 'J'>> label="Partie de la journée" value={part} onChange={setPart} items={[['M', 'Matin'], ['A', 'Après-midi']]} />}
-        {cfg.carousel && <Seg<Mode> label="Mode" value={mode} onChange={setMode} items={[['carrousel', 'Carrousel'], ['construire', 'À construire']]} />}
+        {allowed.length > 1 && <Seg<Mode> label="Mode" value={mode} onChange={setMode} items={allowed.map((m) => [m, m === 'carrousel' ? 'Carrousel' : m === 'bloc' ? `Bloc de ${periods.length - off1} h, 1 enseignant` : 'À construire'] as [Mode, string])} />}
         {cfg.common && canWrite && <label className="row"><input type="checkbox" checked={common} onChange={(e) => toggleCommon(e.target.checked)} /> 1re heure : {COMMON_LABEL} (commune aux groupes)</label>}
       </div>
       <p className="muted small no-print">
         {level === 'Terminale'
           ? 'Terminale, le mercredi : deux plages de 2 h. 7h45 – 9h35 pour 2 groupes avec 2 enseignants, 9h50 – 11h40 pour 1 groupe. Chaque plage se règle indépendamment.'
+          : mode === 'bloc'
+          ? `Bloc : chaque groupe garde le même enseignant, la même salle et la même activité sur ${periods.length - off1} h${common ? ', après 1 h de technologie commune' : ''}. Renseignez la première plage, les suivantes la reprennent.`
           : mode === 'carrousel'
           ? `Carrousel : renseignez la première séance${common ? ' après l’heure de technologie' : ''} (quel enseignant, quelle salle, avec quel groupe). Les séances suivantes tournent automatiquement entre les groupes.`
           : 'À construire : chaque séance se règle indépendamment, heure par heure. Les cases vides ne créent rien.'}
@@ -165,7 +167,7 @@ export function JourDedie({ onlyMine, groups, tps, level, canWrite }: { onlyMine
       {isProposal && (
         <div className="notice no-print" role="status">
           <span>Proposition d’après le semainier de l’année (non enregistrée) : la première séance reprend les cours prévus ce {dn}, les suivantes tournent entre les groupes.</span>
-          {canWrite && <button type="button" className="btn sm" onClick={() => void commit(mode === 'carrousel' ? carouselGrid(grid[0], periods.length) : grid, 'Proposition enregistrée.')}>Enregistrer cette proposition</button>}
+          {canWrite && <button type="button" className="btn sm" onClick={() => void commit(grid, 'Proposition enregistrée.')}>Enregistrer cette proposition</button>}
         </div>
       )}
       {off && <div className="notice" role="status"><span>Ce {dn} est en période « {off.label} » : pas de cours prévu.</span></div>}
@@ -180,7 +182,7 @@ export function JourDedie({ onlyMine, groups, tps, level, canWrite }: { onlyMine
                   const st = grid[b][gi];
                   const where = `${g}, ${minToHM(p.start)}`;
                   if (hidden(st)) return <td key={g} className="dim" title="Case d’un autre enseignant (décochez « Mes TP uniquement » pour la voir)">·</td>;
-                  if (!editable(b)) return <td key={g} className={`${tone(st)} ${b > off1 && mode === 'carrousel' && !tone(st) ? 'derived' : ''}`}>{detail(st)}</td>;
+                  if (!editable(b)) return <td key={g} className={`${tone(st)} ${b > off1 && follows && !tone(st) ? 'derived' : ''}`}>{detail(st)}</td>;
                   return (
                     <td key={g} className={tone(st)}>
                       <select className="in" aria-label={`Enseignant, ${where}`} value={st?.teacherId ?? ''} onChange={(e) => void setCell(b, gi, { teacherId: e.target.value || null })}>
@@ -224,7 +226,7 @@ export function JourDedie({ onlyMine, groups, tps, level, canWrite }: { onlyMine
       </div>
       {canWrite && (
         <div className="actions no-print">
-          {mode === 'carrousel' && <button type="button" className="btn" onClick={() => void reapply()}>Réappliquer la rotation</button>}
+          {follows && <button type="button" className="btn" onClick={() => void reapply()}>{mode === 'bloc' ? 'Reconduire la première plage' : 'Réappliquer la rotation'}</button>}
           <button type="button" className="btn ghost" disabled={!existing.length} onClick={() => void clear()}>Effacer ce planning</button>
         </div>
       )}

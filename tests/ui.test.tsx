@@ -1175,3 +1175,23 @@ describe('vue d’un autre utilisateur', () => {
     expect(screen.queryByLabelText('Voir comme un autre utilisateur')).toBeNull();
   });
 });
+
+describe('mardi en Première : bloc de 3 h avec un enseignant', () => {
+  it('la première plage est reconduite sur les suivantes après l’heure de technologie', async () => {
+    await openWith('admin', 'semainier', async () => { for (const t of ['timetable_slots', 'sessions'] as const) await api.remove(t, { group_code: ['1PB1.1', '1PB1.2', '1PB2'] }); });
+    await userEvent.click(await screen.findByRole('button', { name: 'Première' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mardi' }));
+    await userEvent.click(await screen.findByLabelText(/1re heure : Technologie/));
+    await userEvent.click(await screen.findByRole('button', { name: /Bloc de 3 h/ }));
+    await waitFor(() => expect((screen.getByLabelText('Activité, 1PB1.1, 08:40') as HTMLSelectElement)).toBeEnabled());
+    const opt = [...(screen.getByLabelText('Activité, 1PB1.1, 08:40') as HTMLSelectElement).options].find((o) => o.value.startsWith('lab:REM'))!;
+    await userEvent.selectOptions(screen.getByLabelText('Activité, 1PB1.1, 08:40'), opt.value);
+    const table = await screen.findByRole('table', { name: /Planning du mardi/ });
+    await waitFor(() => {
+      const rows = [...table.querySelectorAll('tbody tr')];
+      expect(rows).toHaveLength(4);
+      expect(rows[3].querySelectorAll('td')[0].textContent).toContain('REM');
+      expect(rows[2].querySelectorAll('td')[0].textContent).toContain('REM');
+    });
+  });
+});

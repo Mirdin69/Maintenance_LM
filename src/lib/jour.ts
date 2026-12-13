@@ -1,4 +1,4 @@
-import { blocksFrom, periodsOf, type Period } from './schedule';
+import { periodsOf, scheduleConfig, type Period } from './schedule';
 import { minToHM } from './dates';
 import type { Level, Part } from './types';
 import type { Grid } from './lundi';
@@ -33,8 +33,18 @@ export const DAY_LABELS = [COMMON_LABEL, 'REM – Cours', 'REM – TD', 'REM –
 /** Plages d'un jour dédié : séances de 55 min (Seconde, Première) ou blocs de 2 h (Terminale : 7h45–9h35 puis 9h50–11h40) */
 export function dayRows(level: Level, part: Exclude<Part, 'J'>): Period[] {
   const cfg = DAY_CFG[level];
-  const ps = periodsOf(cfg.dow, part);
-  return cfg.blockSize === 1 ? ps : blocksFrom(ps, 0, Math.ceil(ps.length / cfg.blockSize), cfg.blockSize);
+  if (cfg.blockSize === 1) return periodsOf(cfg.dow, part);
+  // Plages longues : on découpe la demi-journée aux pauses (7h45-9h35 puis 9h50-11h40), sans dépendre de la durée d'une séance
+  const [from, end] = (scheduleConfig().days[cfg.dow] ?? scheduleConfig().days[2])[part];
+  const out: Period[] = [];
+  let t = from;
+  for (const [bs, be] of [...scheduleConfig().breaks].sort((x, y) => x[0] - y[0])) {
+    if (bs <= t || bs >= end) continue;
+    out.push({ start: t, end: bs });
+    t = be;
+  }
+  if (t < end) out.push({ start: t, end });
+  return out;
 }
 
 /** Plages qui dépassent le nombre de groupes autorisé */

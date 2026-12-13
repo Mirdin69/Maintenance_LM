@@ -594,6 +594,12 @@ describe('jours dédiés : lundi Seconde, mardi Première, mercredi Terminale', 
     expect(DAY_CFG.Terminale.name).toBe('Mercredi');
     expect(dayRows('Terminale', 'M').map((p) => `${minToHM(p.start)}-${minToHM(p.end)}`)).toEqual(['07:45-09:35', '09:50-11:40']);
   });
+  it('Terminale : deux plages même si la durée de séance réglée est plus longue', async () => {
+    const { dayRows } = await import('@/lib/jour');
+    const { registerSchedule, DEFAULT_SCHEDULE, DEFAULT_SCHEDULE: d } = await import('@/lib/schedule');
+    registerSchedule({ ...d, periodMin: 110 });
+    try { expect(dayRows('Terminale', 'M')).toHaveLength(2); } finally { registerSchedule(DEFAULT_SCHEDULE); }
+  });
   it('Seconde le lundi garde ses séances de 55 minutes', async () => {
     const { dayRows } = await import('@/lib/jour');
     expect(dayRows('Seconde', 'M')).toHaveLength(3);

@@ -69,6 +69,7 @@ Application web pour les enseignants du bac pro MELEC : parc de systèmes, **sal
 
 ### Planning du jour dédié, plage par plage
 - **Un onglet par niveau** : *Lundi* pour la Seconde (séances de 55 min, matin ou après-midi), *Mardi* pour la Première (4 plages : 7h45-8h40, 8h40-9h35, 9h50-10h45, 10h45-11h40), *Mercredi* pour la Terminale (2 plages de 2 h : 7h45-9h35 pour 2 groupes et 2 enseignants, 9h50-11h40 pour 1 groupe ; un dépassement est refusé).
+- **Première : 3 modes** : *Carrousel* (les groupes tournent), *Bloc de 3 h, 1 enseignant* (chaque groupe garde le même enseignant, salle et activité sur toutes les plages, 1 h de technologie en plus si cochée) et *À construire*.
 - **Première : heure de technologie commune** : la case « 1re heure : Technologie (commune aux groupes) » remplit la première plage de tous les groupes ; la rotation (carrousel) reprend à la plage suivante. Chaque plage reste personnalisable (REM cours / TD / TP, TP du catalogue, texte libre).
 - **Mes TP uniquement** (Semainier, décochée par défaut ; Catalogue des TP, cochée par défaut) : masque les TP des autres enseignants dans Année, Semaine et le jour dédié ; décochée, on voit tout. Le choix est mémorisé dans le navigateur.
 - Le détail ci-dessous (écrit pour le lundi) vaut pour les trois jours.
