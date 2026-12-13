@@ -8,8 +8,11 @@ import { buildOccurrences } from '@/lib/occupancy';
 import { addDays, fmtDate, fmtShort, iso, mondayOf, minToHM } from '@/lib/dates';
 import { PRIORITIES, MAINT_STATUS, PURCHASE_STATUS, SYSTEM_STATES, eur } from '@/lib/domain';
 import { Chip, Empty, PageHead } from '@/components/ui';
+import { STATE_TONE, useSynthese } from './Synthese';
+import { STATE_LABEL } from '@/lib/synthese';
 
 export default function Home({ go }: { go: (tab: string) => void }) {
+  const syn = useSynthese();
   const { data, roomById, systemById, tpById, who } = useStore();
   const today = iso(new Date());
   const { profile, canWrite, isAdmin } = useAuth();
@@ -43,6 +46,17 @@ export default function Home({ go }: { go: (tab: string) => void }) {
   return (
     <>
       <PageHead tab="accueil" title="Tableau de bord" />
+      <section className="panel" aria-label="Évaluation des compétences">
+        <div className="row between"><h2>Compétences à évaluer</h2><button className="btn ghost sm" onClick={() => go('synthese')}>Voir la synthèse</button></div>
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          {syn.levels.map((l) => (
+            <span key={l.level} className={`bubble ${STATE_TONE[l.state]}`} title={l.state === 'bad' ? l.missing.map((m) => `${m.comp} : ${m.have}/${m.target}`).join('\n') : STATE_LABEL[l.state]}>
+              <b>{l.level}</b> · {l.state === 'bad' ? `manque ${l.missing.map((m) => m.comp).join(', ')}` : STATE_LABEL[l.state]}
+            </span>
+          ))}
+        </div>
+        <p className="muted small">Rouge : des compétences sous l’objectif. Orange : objectifs tout juste atteints. Vert : objectifs dépassés. Gris : aucun objectif fixé (Administration, Objectifs d’évaluation).</p>
+      </section>
       {isAdmin && (
         <section className="panel" aria-label="À traiter">
           <h2>À traiter</h2>

@@ -585,3 +585,9 @@ select.pc-room { width: 100%; margin-top: 2px; font-size: 0.72rem; padding: 1px 
 .crit-box legend { font-size: .85rem; padding: 0 4px; }
 .crit { display: flex; gap: 6px; align-items: flex-start; font-size: .88rem; padding: 2px 0; }
 .crit-list { margin: 2px 0 6px; padding-left: 14px; font-size: .8rem; list-style: none; }
+
+/* Bulles de synthèse des compétences (accueil) */
+.bubble { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px; font-size: .95rem; color: #fff; background: #667085; }
+.bubble.bad { background: #c0182f; }
+.bubble.warn { background: #e8850c; }
+.bubble.ok { background: #1f8a4c; }

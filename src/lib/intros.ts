@@ -13,6 +13,7 @@ export const TAB_INTROS: TabIntro[] = [
   { id: "admin", label: "Administration", title: "Administration", text: "Comptes, élèves, salles, outils, calendrier, apparence et textes du site." },
   { id: "fiches", label: "Fiches", title: "Fiches de séquence et de séance", text: "Préparez vos fiches (modèles issus de votre semainier), partagées avec les collègues et imprimables." },
   { id: "pfmp", label: "PFMP", title: "Périodes de formation en milieu professionnel", text: "Entreprises d’accueil, dates, tuteurs, visites et évaluations de chaque élève." },
+  { id: "synthese", label: "Synthèse des compétences", title: "Synthèse des compétences", text: "Combien de séances du semainier travaillent chaque compétence, par niveau, comparé aux objectifs fixés par l’administration. Calculé automatiquement d’après les TP posés." },
   { id: "banque", label: "Banque de ressources", title: "Banque de ressources", text: "Les TP et fiches prêts à être repris par les collègues, avec leurs documents. Cochez « Ressource réutilisable » pour y ajouter les vôtres." },
   { id: "aide", label: "Aide", title: "Aide et à propos", text: "Comment utiliser le site, réponses aux questions fréquentes et réglages d’affichage." },
   { id: "pannes", label: "Pannes pédagogiques", title: "Pannes pédagogiques", text: "Déclarez une panne sur un système, liez-la à un cours, un enseignant et/ou un TP, puis suivez-la jusqu’à sa levée : chaque étape est horodatée. Une panne résolue peut être supprimée." },

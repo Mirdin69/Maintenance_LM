@@ -33,15 +33,16 @@ import Ideas from '@/pages/Ideas';
 import Pannes from '@/pages/Pannes';
 import { STUDENTS_OFF_TIP, STUDENT_TABS, studentsEnabled } from '@/lib/studentsFeature';
 import { PrivacyText } from '@/components/PrivacyText';
+import Synthese from '@/pages/Synthese';
 import { PasswordDialog } from '@/components/PasswordDialog';
 
-type TabId = 'accueil' | 'semainier' | 'systemes' | 'edt' | 'occupation' | 'maintenance' | 'achats' | 'planning' | 'fiches' | 'eleves' | 'pfmp' | 'banque' | 'catalogue' | 'aide' | 'confidentialite' | 'idees' | 'pannes' | 'admin' | 'systeme';
+type TabId = 'accueil' | 'semainier' | 'systemes' | 'edt' | 'occupation' | 'maintenance' | 'achats' | 'planning' | 'fiches' | 'eleves' | 'pfmp' | 'banque' | 'synthese' | 'catalogue' | 'aide' | 'confidentialite' | 'idees' | 'pannes' | 'admin' | 'systeme';
 
 /** Rubriques de la barre d'onglets ; chaque rubrique regroupe des pages */
 const FAMILIES: Array<{ id: string; label: string; tabs: Array<[TabId, string]>; admin?: boolean }> = [
   { id: 'accueil', label: 'Accueil', tabs: [['accueil', 'Accueil']] },
   { id: 'planifier', label: 'Planifier', tabs: [['semainier', 'Semainier'], ['edt', 'Emploi du temps'], ['occupation', 'Occupation'], ['planning', 'Planning des TP']] },
-  { id: 'pedagogie', label: 'Pédagogie', tabs: [['fiches', 'Fiches'], ['catalogue', 'Catalogue des TP'], ['pannes', 'Pannes pédagogiques'], ['banque', 'Banque'], ['eleves', 'Suivi des élèves'], ['pfmp', 'PFMP']] },
+  { id: 'pedagogie', label: 'Pédagogie', tabs: [['fiches', 'Fiches'], ['catalogue', 'Catalogue des TP'], ['synthese', 'Synthèse des compétences'], ['pannes', 'Pannes pédagogiques'], ['banque', 'Banque'], ['eleves', 'Suivi des élèves'], ['pfmp', 'PFMP']] },
   { id: 'atelier', label: 'Atelier', tabs: [['maintenance', 'Maintenance'], ['achats', 'Achats']] },
   { id: 'aide', label: 'Aide', tabs: [['aide', 'Aide et à propos'], ['idees', 'Idées d’amélioration'], ['confidentialite', 'Confidentialité']] },
   { id: 'admin', label: 'Administration', tabs: [['admin', 'Administration']], admin: true },
@@ -426,6 +427,7 @@ function Shell() {
             {current === 'pfmp' && studentsOn && <Pfmp />}
             {current === 'catalogue' && <Catalogue />}
             {current === 'banque' && <Bank />}
+            {current === 'synthese' && <Synthese />}
             {current === 'aide' && <Help />}
             {current === 'confidentialite' && <Privacy />}
             {current === 'idees' && <Ideas />}
