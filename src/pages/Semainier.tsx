@@ -13,7 +13,8 @@ import { usePersisted } from '@/hooks/usePersisted';
 import { useMedia } from '@/hooks/useMedia';
 import type { Level, Part, PlanningCell, Tp } from '@/lib/types';
 import { effectiveTps } from '@/lib/subtp';
-import { Lundi } from './Lundi';
+import { JourDedie } from './JourDedie';
+import { DAY_CFG } from '@/lib/jour';
 import { useToast } from '@/state/toast';
 import { buildIcs, myEvents } from '@/lib/ical';
 import { buildOccurrences } from '@/lib/occupancy';
@@ -21,12 +22,14 @@ import { FaultButton } from '@/components/ReportFault';
 import { PlanningImport } from '@/components/PlanningImport';
 import { Chip, Empty, PageHead, Seg, downloadBlob, toCsv } from '@/components/ui';
 
-type View = 'annee' | 'semaine' | 'lundi' | 'besoins' | 'mes';
-const VIEWS: readonly View[] = ['annee', 'semaine', 'lundi', 'besoins', 'mes'];
+type View = 'annee' | 'semaine' | 'jour' | 'besoins' | 'mes';
+const VIEWS: readonly View[] = ['annee', 'semaine', 'jour', 'besoins', 'mes'];
 
 export default function Semainier() {
   const { data, settings, who } = useStore();
-  const { canWrite } = useAuth();
+  const { canWrite, profile } = useAuth();
+  const [minePref, setMinePref] = usePersisted<'oui' | 'non'>('sem-mine', 'oui', ['oui', 'non']);
+  const onlyMine = minePref === 'oui' && !!profile;
   const [view, setView] = usePersisted<View>('sem-view', typeof window !== 'undefined' && window.innerWidth < 700 ? 'semaine' : 'annee', VIEWS);
   const [level, setLevel] = usePersisted<Level>('sem-level', 'Seconde', LEVELS);
 
@@ -46,12 +49,15 @@ export default function Semainier() {
     <>
       <PageHead tab="semainier" title="Semainier" />
       <div className="tools">
-        <Seg<View> label="Vue" value={view} onChange={setView} items={[['annee', 'Année'], ['semaine', 'Semaine'], ['lundi', 'Lundi'], ['besoins', 'Besoins matériel'], ['mes', 'Mes cours']]} />
+        <Seg<View> label="Vue" value={view} onChange={setView} items={[['annee', 'Année'], ['semaine', 'Semaine'], ['jour', DAY_CFG[level].name], ['besoins', 'Besoins matériel'], ['mes', 'Mes cours']]} />
+        {(view === 'annee' || view === 'semaine' || view === 'jour') && profile && (
+          <label className="row" title="Décochée, vous voyez aussi les TP des autres enseignants"><input type="checkbox" checked={minePref === 'oui'} onChange={(e) => setMinePref(e.target.checked ? 'oui' : 'non')} /> Mes TP uniquement</label>
+        )}
         {view !== 'mes' && view !== 'besoins' && <Seg<Level> label="Niveau" value={level} onChange={setLevel} items={LEVELS.map((l) => [l, l])} />}
       </div>
-      {view === 'annee' && <Year groups={groups} tps={tps} cells={cells} weekdays={weekdays} dayParts={dayParts} from={from} to={to} level={level} canWrite={canWrite} teacherOf={teacherOf} />}
-      {view === 'semaine' && <Week groups={groups} cells={cells} weekdays={weekdays} dayParts={dayParts} tpById={tpById} teacherOf={teacherOf} />}
-      {view === 'lundi' && <Lundi groups={groups} tps={tps} level={level} canWrite={canWrite} />}
+      {view === 'annee' && <Year onlyMine={onlyMine} groups={groups} tps={tps} cells={cells} weekdays={weekdays} dayParts={dayParts} from={from} to={to} level={level} canWrite={canWrite} teacherOf={teacherOf} />}
+      {view === 'semaine' && <Week onlyMine={onlyMine} groups={groups} cells={cells} weekdays={weekdays} dayParts={dayParts} tpById={tpById} teacherOf={teacherOf} />}
+      {view === 'jour' && <JourDedie onlyMine={onlyMine} groups={groups} tps={tps} level={level} canWrite={canWrite} />}
       {view === 'besoins' && <Needs />}
       {view === 'mes' && <Mine cells={data.planning_cells} tpById={tpById} />}
     </>
@@ -66,7 +72,7 @@ interface CommonProps {
   teacherOf: (tp: Tp | undefined) => string;
 }
 
-function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrite }: CommonProps & { tps: Tp[]; from: string; to: string; level: Level; canWrite: boolean }) {
+function Year({ onlyMine, groups, tps, cells, weekdays, dayParts, from, to, level, canWrite }: CommonProps & { onlyMine: boolean; tps: Tp[]; from: string; to: string; level: Level; canWrite: boolean }) {
   const { data, settings, who } = useStore();
   const pfmpBlocks = useMemo(() => parseBlocks(settings.pfmp_blocks), [settings.pfmp_blocks]);
   const toast = useToast();
@@ -76,7 +82,6 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
   /** En Première on gère des séquences (les TP tournent à part, par élève) : elles sont proposées en tête de liste */
   const sequences = useMemo(() => (level === 'Première' ? data.fiches.filter((f) => f.kind === 'sequence' && (!f.level || f.level === level)).sort(byText((f) => f.title)) : []), [data.fiches, level]);
   const months = useMemo(() => monthBlocks(from, to, weekdays), [from, to, weekdays]);
-  const [onlyMine, setOnlyMine] = useState(false);
   const [tpQ, setTpQ] = useState('');
   const undoable = useLastUndo();
   /** TP du menu des cases : filtrés par la recherche, la valeur déjà choisie restant toujours listée */
@@ -262,7 +267,6 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
               {months.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
             </select>
           </label>
-          <label className="row"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Repérer mes cours</label>
           {canWrite && <input className="in" type="search" aria-label="Filtrer les TP des listes" placeholder="Filtrer les TP des listes…" value={tpQ} onChange={(e) => setTpQ(e.target.value)} />}
           {canWrite && undoable && <button className="btn ghost sm" onClick={() => void undoable.run()} title={`Annuler : ${undoable.label}`}>↶ Annuler la dernière modification</button>}
         </div>
@@ -324,6 +328,7 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
                             const known = !!c?.label && SPECIAL_LABELS.includes(c.label);
                             const where = `${g}, ${DAY_LONG[dow - 1]} ${fmtShort(d)}${part === 'J' ? '' : ` ${PART_LABEL[part].toLowerCase()}`}${n > 1 ? `, cours ${seq}` : ''}`;
                             const warn = warnings.get(cellKey(d, g, part, seq));
+                            if (onlyMine && tp && !isMyCell(c, tp, profile)) return <div key={seq} className="course dim" title="TP d’un autre enseignant (décochez « Mes TP uniquement » pour le voir)" aria-label="TP d’un autre enseignant">·</div>;
                             return (
                               <div key={seq} className={`course ${tp ? `cc ${domainClass(tp.domain)}` : ''}`}>
                                 {canWrite && value && <span className="grip no-print" draggable aria-hidden="true" title="Glisser pour copier (Maj : déplacer)"
@@ -417,12 +422,11 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
   );
 }
 
-function Week({ groups, cells, weekdays, dayParts, tpById }: CommonProps & { tpById: Map<string, Tp> }) {
+function Week({ onlyMine, groups, cells, weekdays, dayParts, tpById }: CommonProps & { onlyMine: boolean; tpById: Map<string, Tp> }) {
   const { data, settings, who } = useStore();
   const pfmpBlocks = useMemo(() => parseBlocks(settings.pfmp_blocks), [settings.pfmp_blocks]);
   const { profile } = useAuth();
   const [start, setStart] = useState(() => iso(mondayOf(new Date())));
-  const [onlyMine, setOnlyMine] = useState(false);
   const narrow = useMedia('(max-width: 720px)');
   const [focus, setFocus] = useState(() => Math.max(0, weekdays.indexOf(Math.min(Math.max(new Date().getDay(), 1), 5))));
   const allDays = weekdays.map((n) => iso(addDays(parseISO(start), n - 1)));
@@ -463,7 +467,6 @@ function Week({ groups, cells, weekdays, dayParts, tpById }: CommonProps & { tpB
           <button className="btn ghost sm" onClick={() => window.print()}>Imprimer</button>
         </div>
       </div>
-      <label className="row no-print"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Mes cours seulement</label>
       <h2 className="only-print">Emploi du temps, semaine {isoWeek(start)} du {fmtDate(allDays[0])} au {fmtDate(end)}</h2>
       <div className="stack">
         {groups.map((g) => (

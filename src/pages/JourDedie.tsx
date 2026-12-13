@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
 import { api } from '@/lib/api';
 import { useAct, useStore } from '@/state/store';
+import { useAuth } from '@/state/auth';
 import { usePersisted } from '@/hooks/usePersisted';
 import { addDays, fmtDate, iso, mondayOf, minToHM, parseISO, toMin } from '@/lib/dates';
 import { periodOn } from '@/lib/calendar';
-import { periodsOf } from '@/lib/schedule';
-import { SPECIAL_LABELS, cellPatch } from '@/lib/semainier';
+import { DAY_CFG, COMMON_LABEL, DAY_LABELS, capErrors, dayRows } from '@/lib/jour';
+import { SPECIAL_LABELS, cellPatch, isMyCell } from '@/lib/semainier';
 import { carouselGrid, emptyStation, firstFromSemainier, gridConflicts, type Grid, type Station } from '@/lib/lundi';
 import { domainClass, domainLabel } from '@/lib/domain';
 import type { Level, Part, Session, Tp } from '@/lib/types';
@@ -17,15 +18,22 @@ const SIDE: readonly Exclude<Part, 'J'>[] = ['M', 'A'];
 
 const valueOf = (s: Session): string => (s.tp_id ? `tp:${s.tp_id}` : s.label ? `lab:${s.label}` : '');
 
-/** Planning du lundi, heure par heure : un enseignant et une salle par groupe et par séance, en carrousel ou à construire à la main */
-export function Lundi({ groups, tps, level, canWrite }: { groups: string[]; tps: Tp[]; level: Level; canWrite: boolean }) {
+/** Planning du jour dédié au niveau (lundi Seconde, mardi Première, mercredi Terminale), plage par plage : un enseignant et une salle par groupe, en carrousel ou à construire à la main */
+export function JourDedie({ onlyMine, groups, tps, level, canWrite }: { onlyMine: boolean; groups: string[]; tps: Tp[]; level: Level; canWrite: boolean }) {
   const { data, who, settings } = useStore();
   const act = useAct();
-  const [mode, setMode] = usePersisted<Mode>('lundi-mode', 'carrousel', MODES);
-  const [part, setPart] = usePersisted<Exclude<Part, 'J'>>('lundi-part', 'M', SIDE);
-  const [date, setDate] = usePersisted<string>('lundi-date', iso(mondayOf(new Date())));
-  const monday = iso(mondayOf(parseISO(date)));
-  const periods = useMemo(() => periodsOf(1, part), [part, settings.schedule]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { profile } = useAuth();
+  const cfg = DAY_CFG[level];
+  const dn = cfg.name.toLowerCase();
+  const [modePref, setMode] = usePersisted<Mode>('jour-mode', 'carrousel', MODES);
+  const mode: Mode = cfg.carousel ? modePref : 'construire';
+  const [partPref, setPart] = usePersisted<Exclude<Part, 'J'>>('jour-part', 'M', SIDE);
+  const part: Exclude<Part, 'J'> = cfg.parts.includes(partPref) ? partPref : cfg.parts[0];
+  const [date, setDate] = usePersisted<string>('jour-date', iso(mondayOf(new Date())));
+  const week = iso(mondayOf(parseISO(date)));
+  const monday = iso(addDays(parseISO(week), cfg.dow - 1)); // date du jour dédié (le nom de la variable est historique)
+  const periods = useMemo(() => dayRows(level, part), [level, part, settings.schedule]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [commonPref, setCommonPref] = usePersisted<'oui' | 'non'>('jour-commun', 'non', ['oui', 'non']);
   const rooms = data.rooms.filter((r) => r.active);
   const teachers = data.profiles.filter((p) => p.active);
   const off = periodOn(monday, data.calendar_periods);
@@ -47,8 +55,17 @@ export function Lundi({ groups, tps, level, canWrite }: { groups: string[]; tps:
     () => carouselGrid(firstFromSemainier(groups, monday, part, cellsByKey, tpById), periods.length),
     [groups, monday, part, cellsByKey, tpById, periods.length],
   );
+  const storedCommon = cfg.common && stored.length > 0 && stored[0].some((s) => !!s) && stored[0].every((s) => !s || s.value === `lab:${COMMON_LABEL}`);
+  const common = cfg.common && (existing.length ? storedCommon : commonPref === 'oui');
+  const off1 = common ? 1 : 0; // la rotation commence après l'heure commune
+  /** Applique la rotation aux séances suivantes la première (hors heure commune) */
+  const rotate = (g: Grid): Grid => {
+    const rest = carouselGrid(g[off1] ?? [], periods.length - off1);
+    return [...g.slice(0, off1), ...rest];
+  };
+  const withCommon = (g: Grid): Grid => g.map((r, b) => (b === 0 && common ? groups.map((_, gi) => ({ teacherId: r[gi]?.teacherId ?? null, teacherLabel: r[gi]?.teacherLabel ?? null, roomId: r[gi]?.roomId ?? null, value: `lab:${COMMON_LABEL}` })) : r));
   const isProposal = !existing.length && proposal.some((r) => r.some((s) => !emptyStation(s)));
-  const grid: Grid = isProposal ? proposal : stored;
+  const grid: Grid = isProposal ? (common ? withCommon(rotate(proposal)) : proposal) : stored;
 
   const commit = (next: Grid, ok: string) => {
     const replaced = new Set(existing.map((s) => s.id));
@@ -60,6 +77,8 @@ export function Lundi({ groups, tps, level, canWrite }: { groups: string[]; tps:
       room_id: st!.roomId, teacher_id: st!.teacherId, teacher_label: st!.teacherLabel ?? null, ...cellPatch(st!.value), note: null, status: 'planned',
     }))).filter((r): r is NonNullable<typeof r> => !!r);
     return act(async () => {
+      const caps = capErrors(cfg, next, periods);
+      if (caps.length) throw new Error(caps.join(' '));
       if (conflicts.length) throw new Error(conflicts.slice(0, 3).join(' '));
       if (replaced.size) await api.remove('sessions', { id: [...replaced] });
       if (rows.length) created = (await api.insert<Session>('sessions', rows)).map((s) => s.id);
@@ -76,12 +95,26 @@ export function Lundi({ groups, tps, level, canWrite }: { groups: string[]; tps:
     const next: Grid = grid.map((r) => [...r]);
     const cur = next[b][g] ?? { teacherId: null, roomId: null, value: '' };
     next[b][g] = { ...cur, ...patch };
-    if (mode === 'carrousel' && b === 0) return commit(carouselGrid(next[0], periods.length), 'Première séance enregistrée, rotation appliquée aux suivantes.');
+    if (mode === 'carrousel' && b === off1) return commit(rotate(next), 'Première séance enregistrée, rotation appliquée aux suivantes.');
+    if (common && b === 0 && patch.value !== undefined) return commit(withCommon(next), 'Séance enregistrée.');
     return commit(next, 'Séance enregistrée.');
   };
-  const reapply = () => commit(carouselGrid(grid[0], periods.length), 'Rotation appliquée aux séances suivantes.');
-  const clear = () => commit(grid.map((r) => r.map(() => null)), 'Planning du lundi effacé.');
-
+  const reapply = () => commit(rotate(grid), 'Rotation appliquée aux séances suivantes.');
+  const clear = () => commit(grid.map((r) => r.map(() => null)), `Planning du ${dn} effacé.`);
+  /** Active ou retire l'heure de technologie commune aux groupes en première plage */
+  const toggleCommon = (on: boolean) => {
+    setCommonPref(on ? 'oui' : 'non');
+    let next: Grid = grid.map((r) => [...r]);
+    if (on) {
+      // la première plage devient la technologie commune ; la rotation reprend à la plage suivante
+      if (!existing.length && mode === 'carrousel') next = [next[0], ...carouselGrid(next[0], periods.length - 1)];
+      const row0 = next[0].map((s) => ({ teacherId: s?.teacherId ?? null, teacherLabel: s?.teacherLabel ?? null, roomId: s?.roomId ?? null, value: `lab:${COMMON_LABEL}` }));
+      next[0] = groups.map((_, gi) => row0[gi] ?? { teacherId: null, roomId: null, value: `lab:${COMMON_LABEL}` });
+      return commit(next, 'Heure de technologie commune enregistrée.');
+    }
+    next[0] = next[0].map((s) => (s && s.value === `lab:${COMMON_LABEL}` ? { ...s, value: '' } : s));
+    return commit(next, 'Heure de technologie commune retirée.');
+  };
   /** Détail d'une case, comme la vue Semaine : domaine, enseignant, salle, TP ou activité, objectif, compétences */
   const detail = (st: Station | null) => {
     if (!st || emptyStation(st)) return null;
@@ -103,32 +136,41 @@ export function Lundi({ groups, tps, level, canWrite }: { groups: string[]; tps:
     const tp = st?.value.startsWith('tp:') ? data.tps.find((t) => t.id === st.value.slice(3)) : undefined;
     return tp ? `cc dom ${domainClass(tp.domain)}` : '';
   };
-  const editable = (b: number) => canWrite && (mode === 'construire' || b === 0);
+  /** Case d'un autre enseignant, masquée quand « Mes TP uniquement » est cochée */
+  const hidden = (st: Station | null) => {
+    if (!onlyMine || !st || emptyStation(st) || (!st.teacherId && !st.teacherLabel && !st.value.startsWith('tp:'))) return false;
+    const tp = st.value.startsWith('tp:') ? data.tps.find((t) => t.id === st.value.slice(3)) : undefined;
+    return !isMyCell({ teacher_ids: st.teacherId ? [st.teacherId] : [], teacher_labels: st.teacherLabel ? [st.teacherLabel] : [] }, tp, profile);
+  };
+  const editable = (b: number) => canWrite && (mode === 'construire' || b <= off1);
 
   return (
-    <section className="panel stack lundi" aria-label="Planning du lundi">
+    <section className="panel stack lundi" aria-label={`Planning du ${dn}`}>
       <div className="tools no-print">
-        <button type="button" className="btn ghost sm" aria-label="Lundi précédent" onClick={() => setDate(iso(addDays(parseISO(monday), -7)))}>‹</button>
-        <label className="row">Lundi <input className="in" type="date" value={monday} onChange={(e) => e.target.value && setDate(iso(mondayOf(parseISO(e.target.value))))} /></label>
-        <button type="button" className="btn ghost sm" aria-label="Lundi suivant" onClick={() => setDate(iso(addDays(parseISO(monday), 7)))}>›</button>
-        <Seg<Exclude<Part, 'J'>> label="Partie de la journée" value={part} onChange={setPart} items={[['M', 'Matin'], ['A', 'Après-midi']]} />
-        <Seg<Mode> label="Mode" value={mode} onChange={setMode} items={[['carrousel', 'Carrousel'], ['construire', 'À construire']]} />
+        <button type="button" className="btn ghost sm" aria-label={`${cfg.name} précédent`} onClick={() => setDate(iso(addDays(parseISO(week), -7)))}>‹</button>
+        <label className="row">{cfg.name} <input className="in" type="date" value={monday} onChange={(e) => e.target.value && setDate(iso(mondayOf(parseISO(e.target.value))))} /></label>
+        <button type="button" className="btn ghost sm" aria-label={`${cfg.name} suivant`} onClick={() => setDate(iso(addDays(parseISO(week), 7)))}>›</button>
+        {cfg.parts.length > 1 && <Seg<Exclude<Part, 'J'>> label="Partie de la journée" value={part} onChange={setPart} items={[['M', 'Matin'], ['A', 'Après-midi']]} />}
+        {cfg.carousel && <Seg<Mode> label="Mode" value={mode} onChange={setMode} items={[['carrousel', 'Carrousel'], ['construire', 'À construire']]} />}
+        {cfg.common && canWrite && <label className="row"><input type="checkbox" checked={common} onChange={(e) => toggleCommon(e.target.checked)} /> 1re heure : {COMMON_LABEL} (commune aux groupes)</label>}
       </div>
       <p className="muted small no-print">
-        {mode === 'carrousel'
-          ? 'Carrousel : renseignez la première séance (quel enseignant, quelle salle, avec quel groupe). Les séances suivantes tournent automatiquement entre les groupes.'
+        {level === 'Terminale'
+          ? 'Terminale, le mercredi : deux plages de 2 h. 7h45 – 9h35 pour 2 groupes avec 2 enseignants, 9h50 – 11h40 pour 1 groupe. Chaque plage se règle indépendamment.'
+          : mode === 'carrousel'
+          ? `Carrousel : renseignez la première séance${common ? ' après l’heure de technologie' : ''} (quel enseignant, quelle salle, avec quel groupe). Les séances suivantes tournent automatiquement entre les groupes.`
           : 'À construire : chaque séance se règle indépendamment, heure par heure. Les cases vides ne créent rien.'}
       </p>
-      <h2 className="print-only-title">{level} · lundi {fmtDate(monday)}</h2>
+      <h2 className="print-only-title">{level} · {dn} {fmtDate(monday)}</h2>
       {isProposal && (
         <div className="notice no-print" role="status">
-          <span>Proposition d’après le semainier de l’année (non enregistrée) : la première séance reprend les cours prévus ce lundi, les suivantes tournent entre les groupes.</span>
+          <span>Proposition d’après le semainier de l’année (non enregistrée) : la première séance reprend les cours prévus ce {dn}, les suivantes tournent entre les groupes.</span>
           {canWrite && <button type="button" className="btn sm" onClick={() => void commit(mode === 'carrousel' ? carouselGrid(grid[0], periods.length) : grid, 'Proposition enregistrée.')}>Enregistrer cette proposition</button>}
         </div>
       )}
-      {off && <div className="notice" role="status"><span>Ce lundi est en période « {off.label} » : pas de cours prévu.</span></div>}
+      {off && <div className="notice" role="status"><span>Ce {dn} est en période « {off.label} » : pas de cours prévu.</span></div>}
       <div className="scroll no-print">
-        <table className="tbl lundi-grid" aria-label={`Planning du lundi ${fmtDate(monday)}`}>
+        <table className="tbl lundi-grid" aria-label={`Planning du ${dn} ${fmtDate(monday)}`}>
           <thead><tr><th>Horaire</th>{groups.map((g) => <th key={g}>{g}</th>)}</tr></thead>
           <tbody>
             {periods.map((p, b) => (
@@ -137,7 +179,8 @@ export function Lundi({ groups, tps, level, canWrite }: { groups: string[]; tps:
                 {groups.map((g, gi) => {
                   const st = grid[b][gi];
                   const where = `${g}, ${minToHM(p.start)}`;
-                  if (!editable(b)) return <td key={g} className={`${tone(st)} ${b > 0 && mode === 'carrousel' && !tone(st) ? 'derived' : ''}`}>{detail(st)}</td>;
+                  if (hidden(st)) return <td key={g} className="dim" title="Case d’un autre enseignant (décochez « Mes TP uniquement » pour la voir)">·</td>;
+                  if (!editable(b)) return <td key={g} className={`${tone(st)} ${b > off1 && mode === 'carrousel' && !tone(st) ? 'derived' : ''}`}>{detail(st)}</td>;
                   return (
                     <td key={g} className={tone(st)}>
                       <select className="in" aria-label={`Enseignant, ${where}`} value={st?.teacherId ?? ''} onChange={(e) => void setCell(b, gi, { teacherId: e.target.value || null })}>
@@ -151,7 +194,7 @@ export function Lundi({ groups, tps, level, canWrite }: { groups: string[]; tps:
                       <select className="in" aria-label={`Activité, ${where}`} value={st?.value ?? ''} onChange={(e) => void setCell(b, gi, { value: e.target.value })}>
                         <option value="">Activité…</option>
                         <optgroup label="TP">{tps.map((t) => <option key={t.id} value={`tp:${t.id}`}>{t.code ?? t.title}</option>)}</optgroup>
-                        <optgroup label="Autres">{[...SPECIAL_LABELS, 'À construire', ...(st?.value.startsWith('lab:') ? [st.value.slice(4)] : [])].filter((l, i, arr) => arr.indexOf(l) === i).map((l) => <option key={l} value={`lab:${l}`}>{l}</option>)}</optgroup>
+                        <optgroup label="Autres">{[...DAY_LABELS, ...SPECIAL_LABELS, 'À construire', ...(st?.value.startsWith('lab:') ? [st.value.slice(4)] : [])].filter((l, i, arr) => arr.indexOf(l) === i).map((l) => <option key={l} value={`lab:${l}`}>{l}</option>)}</optgroup>
                       </select>
                       {detail(st)}
                     </td>
@@ -169,7 +212,7 @@ export function Lundi({ groups, tps, level, canWrite }: { groups: string[]; tps:
             <tr key={p.start}>
               <th scope="row">{minToHM(p.start)} – {minToHM(p.end)}</th>
               {groups.map((g, gi) => {
-                const st = grid[b][gi];
+                const st = hidden(grid[b][gi]) ? null : grid[b][gi];
                 return <td key={g} className={tone(st)}>{detail(st)}</td>;
               })}
             </tr>
@@ -177,7 +220,7 @@ export function Lundi({ groups, tps, level, canWrite }: { groups: string[]; tps:
         </tbody>
       </table>
       <div className="actions no-print">
-        <button type="button" className="btn" onClick={() => window.print()}>Imprimer le planning du lundi</button>
+        <button type="button" className="btn" onClick={() => window.print()}>Imprimer le planning du {dn}</button>
       </div>
       {canWrite && (
         <div className="actions no-print">

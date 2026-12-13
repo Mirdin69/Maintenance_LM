@@ -580,3 +580,32 @@ describe('pannes pédagogiques', () => {
     expect(courseChoices(cells, '2026-11-30', mine as never).map((c) => c.day)).toEqual(['2026-12-05', '2026-11-29', '2026-11-20']);
   });
 });
+
+describe('jours dédiés : lundi Seconde, mardi Première, mercredi Terminale', () => {
+  it('Première le mardi : quatre plages 7h45-8h40, 8h40-9h35, 9h50-10h45, 10h45-11h40', async () => {
+    const { dayRows, DAY_CFG } = await import('@/lib/jour');
+    const { minToHM } = await import('@/lib/dates');
+    expect(DAY_CFG.Première.name).toBe('Mardi');
+    expect(dayRows('Première', 'M').map((p) => `${minToHM(p.start)}-${minToHM(p.end)}`)).toEqual(['07:45-08:40', '08:40-09:35', '09:50-10:45', '10:45-11:40']);
+  });
+  it('Terminale le mercredi : deux plages de 2 h, 7h45-9h35 puis 9h50-11h40', async () => {
+    const { dayRows, DAY_CFG } = await import('@/lib/jour');
+    const { minToHM } = await import('@/lib/dates');
+    expect(DAY_CFG.Terminale.name).toBe('Mercredi');
+    expect(dayRows('Terminale', 'M').map((p) => `${minToHM(p.start)}-${minToHM(p.end)}`)).toEqual(['07:45-09:35', '09:50-11:40']);
+  });
+  it('Seconde le lundi garde ses séances de 55 minutes', async () => {
+    const { dayRows } = await import('@/lib/jour');
+    expect(dayRows('Seconde', 'M')).toHaveLength(3);
+  });
+  it('mercredi : 2 groupes au plus sur la première plage, 1 sur la seconde', async () => {
+    const { capErrors, DAY_CFG, dayRows } = await import('@/lib/jour');
+    const st = { teacherId: 't', roomId: null, value: '' };
+    const rows = dayRows('Terminale', 'M');
+    expect(capErrors(DAY_CFG.Terminale, [[st, st, null], [st, null, null]], rows)).toEqual([]);
+    const err = capErrors(DAY_CFG.Terminale, [[st, st, st], [st, st, null]], rows);
+    expect(err).toHaveLength(2);
+    expect(err[0]).toContain('07:45');
+    expect(capErrors(DAY_CFG.Seconde, [[st, st, st]], rows)).toEqual([]);
+  });
+});

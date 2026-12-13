@@ -65,7 +65,11 @@ Application web pour les enseignants du bac pro MELEC : parc de systèmes, **sal
 - **Plusieurs cours dans une demi-journée** : dans le semainier, le bouton *+ cours* sous une case remplie ajoute un cours (jusqu'à 4) avec son TP et sa salle ; ✕ le retire. Les cours se partagent à parts égales le poids de la demi-journée (répartition annuelle) et sa durée (occupation des salles). La vue Semaine affiche une colonne par cours.
 - **Matin et après-midi différents** : pour un jour, choisir *Matin et après-midi* dans Calendrier donne deux lignes, chacune avec ses cours.
 
-### Planning du lundi, heure par heure
+### Planning du jour dédié, plage par plage
+- **Un onglet par niveau** : *Lundi* pour la Seconde (séances de 55 min, matin ou après-midi), *Mardi* pour la Première (4 plages : 7h45-8h40, 8h40-9h35, 9h50-10h45, 10h45-11h40), *Mercredi* pour la Terminale (2 plages de 2 h : 7h45-9h35 pour 2 groupes et 2 enseignants, 9h50-11h40 pour 1 groupe ; un dépassement est refusé).
+- **Première : heure de technologie commune** : la case « 1re heure : Technologie (commune aux groupes) » remplit la première plage de tous les groupes ; la rotation (carrousel) reprend à la plage suivante. Chaque plage reste personnalisable (REM cours / TD / TP, TP du catalogue, texte libre).
+- **Mes TP uniquement** (Semainier, cochée par défaut pour un compte connecté) : masque les TP des autres enseignants dans Année, Semaine et le jour dédié ; décochée, on voit tout. Le choix est mémorisé dans le navigateur.
+- Le détail ci-dessous (écrit pour le lundi) vaut pour les trois jours.
 - **Semainier > Lundi** (à côté de *Semaine*) : un tableau comme le planning papier du lundi. Lignes = séances de 55 min (matin 8h40-11h40 ou après-midi), colonnes = groupes du niveau, case = enseignant + salle (+ TP ou activité). On choisit le lundi avec les flèches ou la date.
 - Chaque case détaille, comme la vue *Semaine* : domaine, enseignant, salle, TP ou activité, objectif et compétences, sur fond de la couleur du domaine (écran et impression).
 - **Proposition de base** : tant que rien n'est enregistré pour ce lundi, la première séance reprend le semainier de l'année (le TP de chaque groupe avec son enseignant, et la salle de la case) et le carrousel en découle. *Enregistrer cette proposition* la transforme en séances. *Imprimer le planning du lundi* sort un tableau propre, aux couleurs des domaines.

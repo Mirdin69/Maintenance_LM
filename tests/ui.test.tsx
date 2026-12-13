@@ -13,6 +13,7 @@ const open = async (as: string, tab: string, studentsOn = true) => {
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.localStorage.setItem('parc:sem-mine', 'non'); // les tests voient tous les TP, sauf ceux qui testent la case « Mes TP uniquement »
   window.location.hash = '';
 });
 
@@ -843,17 +844,17 @@ describe('en-tête d’impression', () => {
   });
 });
 
-describe('planning du lundi', () => {
+describe('planning du mardi', () => {
   it('la première séance décide et les suivantes tournent entre les groupes', async () => {
-    await open('admin', 'semainier');
-    await userEvent.click(await screen.findByRole('button', { name: 'Lundi' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Terminale' }));
+    await openWith('admin', 'semainier', async () => { for (const t of ['timetable_slots', 'sessions'] as const) await api.remove(t, { group_code: ['1PB1.1', '1PB1.2', '1PB2'] }); }); // libère créneaux et séances de la démo
+    await userEvent.click(await screen.findByRole('button', { name: 'Première' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mardi' }));
     const cell = (label: string) => screen.getByLabelText(label) as HTMLSelectElement;
-    const names = (await screen.findByLabelText(/Enseignant, TPB1.1, 08:40/) as HTMLSelectElement).options;
+    const names = (await screen.findByLabelText(/Enseignant, 1PB1.1, 07:45/) as HTMLSelectElement).options;
     const free = [...names].filter((o) => o.value).at(-1)!; // un enseignant sans cours le lundi dans les données de démonstration
-    await userEvent.selectOptions(cell('Enseignant, TPB1.1, 08:40'), free.value);
+    await userEvent.selectOptions(cell('Enseignant, 1PB1.1, 07:45'), free.value);
     await waitFor(() => expect(screen.getByText('Première séance enregistrée, rotation appliquée aux suivantes.')).toBeInTheDocument());
-    const table = await screen.findByRole('table', { name: /Planning du lundi/ });
+    const table = await screen.findByRole('table', { name: /Planning du mardi/ });
     // le groupe suivant reprend la séance à l'heure suivante, puis le dernier à la troisième
     await waitFor(() => {
       const rows = [...table.querySelectorAll('tbody tr')];
@@ -863,46 +864,47 @@ describe('planning du lundi', () => {
   });
   it('en mode à construire, chaque séance se règle séparément', async () => {
     await open('admin', 'semainier');
-    await userEvent.click(await screen.findByRole('button', { name: 'Lundi' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Terminale' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Première' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mardi' }));
     await userEvent.click(screen.getByRole('button', { name: 'À construire' }));
-    expect(await screen.findByLabelText('Salle, TPB1.1, 09:50')).toBeEnabled();
-    await userEvent.selectOptions(screen.getByLabelText('Activité, TPB1.1, 09:50'), 'À construire');
+    expect(await screen.findByLabelText('Salle, 1PB1.1, 09:50')).toBeEnabled();
+    await userEvent.selectOptions(screen.getByLabelText('Activité, 1PB1.1, 09:50'), 'À construire');
     expect(await screen.findByText('Séance enregistrée.')).toBeInTheDocument();
   });
   it('un lecteur voit le planning sans pouvoir le modifier', async () => {
     await open('lecture', 'semainier');
-    await userEvent.click(await screen.findByRole('button', { name: 'Lundi' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Terminale' }));
-    expect(await screen.findByRole('table', { name: /Planning du lundi/ })).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Enseignant, TPB1.1/)).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Première' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mardi' }));
+    expect(await screen.findByRole('table', { name: /Planning du mardi/ })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Enseignant, 1PB1.1/)).toBeNull();
   });
 });
 
-describe('planning du lundi : proposition et impression', () => {
+describe('planning du mardi : proposition et impression', () => {
   it('propose un carrousel d’après le semainier de l’année et permet de l’imprimer', async () => {
     const { mondayOf, iso } = await import('@/lib/dates');
-    const monday = iso(mondayOf(new Date()));
+    const { addDays } = await import('@/lib/dates');
+    const monday = iso(addDays(mondayOf(new Date()), 1));
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     await openWith('admin', 'semainier', async () => {
       const [t1, t2] = (await api.select<{ id: string }>('tps')).filter((t: any) => t.objective && t.competences?.length).slice(0, 2);
       await api.upsert('planning_cells', [
-        { day: monday, group_code: 'TPB1.1', part: 'M', tp_id: t1.id, label: null },
-        { day: monday, group_code: 'TPB1.2', part: 'M', tp_id: t2.id, label: null },
-        { day: monday, group_code: 'TPB2', part: 'M', tp_id: null, label: 'REM' },
+        { day: monday, group_code: '1PB1.1', part: 'M', tp_id: t1.id, label: null },
+        { day: monday, group_code: '1PB1.2', part: 'M', tp_id: t2.id, label: null },
+        { day: monday, group_code: '1PB2', part: 'M', tp_id: null, label: 'REM' },
       ], 'day,group_code,part');
     });
-    await userEvent.click(await screen.findByRole('button', { name: 'Lundi' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Terminale' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Première' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mardi' }));
     expect(await screen.findByText(/Proposition d’après le semainier de l’année/)).toBeInTheDocument();
-    const table = await screen.findByRole('table', { name: /Planning du lundi/ });
+    const table = await screen.findByRole('table', { name: /Planning du mardi/ });
     const rows = [...table.querySelectorAll('tbody tr')];
-    expect((screen.getByLabelText('Activité, TPB2, 08:40') as HTMLSelectElement).value).toBe('lab:REM');
+    expect((screen.getByLabelText('Activité, 1PB2, 07:45') as HTMLSelectElement).value).toBe('lab:REM');
     expect(rows[1].querySelectorAll('td')[0].textContent).toContain('REM'); // la séance suivante a tourné
     // chaque case détaille domaine, enseignant, TP, objectif et compétences comme la vue Semaine
     const text = table.textContent ?? '';
     for (const word of ['Domaine', 'Enseignant', 'Objectif', 'Compétences']) expect(text).toContain(word);
-    await userEvent.click(screen.getByRole('button', { name: 'Imprimer le planning du lundi' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Imprimer le planning du mardi' }));
     expect(print).toHaveBeenCalled();
     print.mockRestore();
   });
@@ -1113,5 +1115,34 @@ describe('invitation', () => {
     await userEvent.type(within(form).getByLabelText('Adresse e-mail'), 'x@gmail.com');
     fireEvent.submit(form);
     expect((await screen.findAllByText(/Seules les adresses @lamache.org/)).length).toBeGreaterThan(1);
+  });
+});
+
+describe('jour dédié par niveau et « Mes TP uniquement »', () => {
+  it('l’onglet du jour change avec le niveau : Lundi, Mardi, Mercredi', async () => {
+    await open('prof', 'semainier');
+    expect(await screen.findByRole('button', { name: 'Lundi' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mardi' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Première' }));
+    expect(screen.getByRole('button', { name: 'Mardi' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lundi' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Terminale' }));
+    expect(screen.getByRole('button', { name: 'Mercredi' })).toBeInTheDocument();
+  });
+  it('Première : l’heure de technologie commune remplit la première plage de tous les groupes', async () => {
+    await openWith('admin', 'semainier', async () => { for (const t of ['timetable_slots', 'sessions'] as const) await api.remove(t, { group_code: ['1PB1.1', '1PB1.2', '1PB2'] }); });
+    await userEvent.click(await screen.findByRole('button', { name: 'Première' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mardi' }));
+    await userEvent.click(await screen.findByLabelText(/1re heure : Technologie/));
+    await waitFor(() => expect((screen.getByLabelText('Activité, 1PB1.1, 07:45') as HTMLSelectElement).value).toBe('lab:Technologie'));
+    expect((screen.getByLabelText('Activité, 1PB2, 07:45') as HTMLSelectElement).value).toBe('lab:Technologie');
+  });
+  it('la case « Mes TP uniquement » est cochée par défaut et se décoche', async () => {
+    window.localStorage.removeItem('parc:sem-mine');
+    await open('prof', 'semainier');
+    const box = (await screen.findByLabelText('Mes TP uniquement')) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await userEvent.click(box);
+    expect(box.checked).toBe(false);
   });
 });
