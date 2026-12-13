@@ -16,6 +16,7 @@ const migration12 = readFileSync(new URL('../supabase/migrations/0012_suppressio
 const migration13 = readFileSync(new URL('../supabase/migrations/0013_salles_multiples.sql', import.meta.url), 'utf8');
 const migration14 = readFileSync(new URL('../supabase/migrations/0014_sous_tp.sql', import.meta.url), 'utf8');
 const migration15 = readFileSync(new URL('../supabase/migrations/0015_effectifs.sql', import.meta.url), 'utf8');
+const migration20 = readFileSync(new URL('../supabase/migrations/0020_criteres_tp.sql', import.meta.url), 'utf8');
 const migration19 = readFileSync(new URL('../supabase/migrations/0019_pannes_pedagogiques.sql', import.meta.url), 'utf8');
 const migration18 = readFileSync(new URL('../supabase/migrations/0018_etats_systemes.sql', import.meta.url), 'utf8');
 const migration17 = readFileSync(new URL('../supabase/migrations/0017_salle_du_tp.sql', import.meta.url), 'utf8');
@@ -94,6 +95,7 @@ beforeAll(async () => {
   await db.exec(migration17);
   await db.exec(migration18);
   await db.exec(migration19);
+  await db.exec(migration20);
   await addUser('admin', 'Alexandre.V@lamache.org');
   await addUser('prof', 'collegue@lamache.org');
   await addUser('prof2', 'autre@lamache.org');
@@ -716,6 +718,12 @@ describe('migration 0010 : plusieurs cours dans une demi-journée', () => {
     expect(await fails(`update public.tps set parent_id = id where id = '${main.id}'`)).toMatch(/parent_check|sous-TP/);
     await sql(`delete from public.tps where id = $1`, [main.id]);
     expect((await sql(`select parent_id from public.tps where id = $1`, [kid.id]))[0].parent_id).toBeNull();
+  });
+
+  it('critères d’évaluation d’un TP : codes Cn-k seulement (0020)', async () => {
+    await db.exec('reset role');
+    expect(await fails("insert into public.tps (title, level, domain, criteria) values ('TP crit', 'Seconde', 'ind', '{C1-1,C4-3}')")).toBeNull();
+    expect(await fails("insert into public.tps (title, level, domain, criteria) values ('TP mauvais', 'Seconde', 'ind', '{c1 1;drop}')")).toMatch(/check/);
   });
 
   it('pannes pédagogiques : horodatage et suivi écrits par la base, suppression seulement une fois résolue (0019)', async () => {

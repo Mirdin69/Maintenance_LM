@@ -76,7 +76,7 @@ export function myEvents(args: {
         uid: `cell-${c.day}-${c.group_code}-${part}-${c.seq ?? 1}-${p}`, date: c.day, start, end,
         summary: `${c.group_code} · ${tp ? (tp.code ? `${tp.code} ${tp.title}` : tp.title) : c.label ?? ''}`,
         location: rooms || undefined,
-        description: [tp?.objective, tp?.competences.length ? `Compétences : ${tp.competences.join(', ')}` : '', c.note].filter(Boolean).join('\n') || undefined,
+        description: [tp?.objective, tp?.competences.length ? `Compétences : ${tp.competences.join(', ')}${tp.criteria?.length ? ` (critères ${tp.criteria.join(', ')})` : ''}` : '', c.note].filter(Boolean).join('\n') || undefined,
       });
     }
   }

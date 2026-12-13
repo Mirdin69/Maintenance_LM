@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/state/auth';
 import { useAct, useStore } from '@/state/store';
-import { COMPETENCES, DOMAINS, LEVELS } from '@/lib/domain';
+import { COMPETENCES, CRITERIA, DOMAINS, LEVELS, criterionCode, criterionComp, criterionLabel, sortCriteria } from '@/lib/domain';
 import type { Level, Tp } from '@/lib/types';
 import { DURATIONS, NO_FILTER, filterTps, isFiltered, sortTps, teacherKey, type Duration, type SortKey, type TpFilters } from '@/lib/tpFilter';
 import { AddPanel, ConfirmButton, Empty, Field, Options, PageHead, Seg } from '@/components/ui';
@@ -22,11 +22,12 @@ export default function Catalogue() {
   const setF = (patch: Partial<TpFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const [sys, setSys] = useState<string[]>([]);
   const [comp, setComp] = useState<string[]>([]);
+  const [crit, setCrit] = useState<string[]>([]);
   const [toolIds, setToolIds] = useState<string[]>([]);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [viewing, setViewing] = useState<string | null>(null);
 
-  const edit = (t: Tp | null) => { setEditing(t); setSys(t?.system_ids ?? []); setComp(t?.competences ?? []); setToolIds(t?.tool_ids ?? []); setDocs(asDocs(t?.documents)); };
+  const edit = (t: Tp | null) => { setEditing(t); setSys(t?.system_ids ?? []); setComp(t?.competences ?? []); setCrit(t?.criteria ?? []); setToolIds(t?.tool_ids ?? []); setDocs(asDocs(t?.documents)); };
   const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -34,7 +35,7 @@ export default function Catalogue() {
     const f = new FormData(e.currentTarget);
     const row = {
       code: String(f.get('code')).trim() || null, title: String(f.get('title')).trim(), level: f.get('level'), domain: f.get('domain'),
-      hours: Number(f.get('hours')) || null, system_ids: sys, competences: comp, tool_ids: toolIds, reusable: f.get('reusable') === 'on', pair_size: Number(f.get('pair_size')) || 1, parent_id: String(f.get('parent_id') ?? '') || null, room_id: String(f.get('room_id') ?? '') || null,
+      hours: Number(f.get('hours')) || null, system_ids: sys, competences: comp, criteria: sortCriteria(crit.filter((c) => comp.includes(criterionComp(c) ?? ''))), tool_ids: toolIds, reusable: f.get('reusable') === 'on', pair_size: Number(f.get('pair_size')) || 1, parent_id: String(f.get('parent_id') ?? '') || null, room_id: String(f.get('room_id') ?? '') || null,
       objective: String(f.get('objective')).trim() || null,
       teacher_id: String(f.get('teacher_id')) || null,
       teacher_label: String(f.get('teacher_id')) ? null : String(f.get('teacher_label')).trim() || null,
@@ -81,8 +82,17 @@ export default function Catalogue() {
             <Field label="Objectif" wide><textarea className="in" name="objective" maxLength={500} defaultValue={editing?.objective ?? ''} /></Field>
             <div className="f wide"><span className="lab">Systèmes utilisés</span>
               <div className="picks">{data.systems.map((s) => <label key={s.id} className="pick"><input type="checkbox" checked={sys.includes(s.id)} onChange={() => setSys(toggle(sys, s.id))} />{s.name}</label>)}</div></div>
-            <div className="f wide"><span className="lab">Compétences travaillées</span>
-              <div className="picks">{Object.keys(COMPETENCES).map((c) => <label key={c} className="pick" title={COMPETENCES[c]}><input type="checkbox" checked={comp.includes(c)} onChange={() => setComp(toggle(comp, c))} />{c}</label>)}</div></div>
+            <div className="f wide"><span className="lab">Compétences et critères d’évaluation</span>
+              <div className="picks">{Object.keys(COMPETENCES).map((c) => <label key={c} className="pick" title={COMPETENCES[c]}><input type="checkbox" checked={comp.includes(c)} onChange={() => { setComp(toggle(comp, c)); if (comp.includes(c)) setCrit(crit.filter((x) => criterionComp(x) !== c)); }} />{c}</label>)}</div>
+              {comp.length === 0 && <p className="muted small">Cochez une compétence pour choisir ses critères d’évaluation (C1-1, C1-2…).</p>}
+              {Object.keys(COMPETENCES).filter((c) => comp.includes(c)).map((c) => (
+                <fieldset key={c} className="crit-box">
+                  <legend><b>{c}</b> · {COMPETENCES[c]}</legend>
+                  {(CRITERIA[c] ?? []).map((label, k) => { const code = criterionCode(c, k); return (
+                    <label key={code} className="crit"><input type="checkbox" checked={crit.includes(code)} onChange={() => setCrit(toggle(crit, code))} /><b>{code}</b> {label}</label>
+                  ); })}
+                </fieldset>
+              ))}</div>
             <div className="f wide"><span className="lab">Outils nécessaires</span>
               <div className="picks">{data.tools.map((t) => <label key={t.id} className="pick"><input type="checkbox" checked={toolIds.includes(t.id)} onChange={() => setToolIds(toggle(toolIds, t.id))} />{t.name}</label>)}{data.tools.length === 0 && <span className="muted small">Aucun outil : un gestionnaire les ajoute dans Administration, Outils.</span>}</div></div>
             <label className="row wide"><input type="checkbox" name="reusable" defaultChecked={editing?.reusable ?? false} /> Ressource réutilisable (visible dans la Banque de ressources)</label>
@@ -137,7 +147,7 @@ export default function Catalogue() {
               <tr key={t.id}>
                 <td><b>{t.code}</b> {t.title}{t.parent_id && <span className="sub">↳ Sous-TP de {data.tps.find((x) => x.id === t.parent_id)?.title ?? '—'}</span>}{data.tps.some((x) => x.parent_id === t.id) && <span className="sub">{data.tps.filter((x) => x.parent_id === t.id).length} sous-TP : {data.tps.filter((x) => x.parent_id === t.id).map((x) => x.code ?? x.title).join(', ')}</span>}{t.objective && <span className="sub">{t.objective}</span>}</td><td>{t.level}{(t.pair_size ?? 1) > 1 && <span className="sub">{t.pair_size === 2 ? 'Binôme' : t.pair_size === 3 ? 'Trinôme' : 'Par 4'}</span>}</td><td>{t.teacher_id ? who(t.teacher_id) : t.teacher_label ?? '—'}</td><td className="num">{t.hours ? `${t.hours} h` : '—'}</td>
                 <td>{t.system_ids.map((id) => systemById.get(id)?.name).filter(Boolean).join(', ') || '—'}</td>
-                <td>{t.competences.join(', ') || '—'}</td>
+                <td>{t.competences.length ? t.competences.map((c) => { const cs = sortCriteria((t.criteria ?? []).filter((x) => criterionComp(x) === c)); return <div key={c} title={COMPETENCES[c]}><b>{c}</b>{cs.length > 0 && <span className="muted small"> {cs.map((x) => x.slice(c.length + 1)).join(', ')}</span>}{cs.length > 0 && <ul className="crit-list">{cs.map((x) => <li key={x}><b>{x}</b> {criterionLabel(x)}</li>)}</ul>}</div>; }) : '—'}</td>
                 <td>{asDocs(t.documents).length ? <button className="btn ghost sm" aria-pressed={viewing === t.id} onClick={() => setViewing(viewing === t.id ? null : t.id)}>{asDocs(t.documents).length} document{asDocs(t.documents).length > 1 ? 's' : ''}</button> : <span className="muted">—</span>}</td>
                 {canWrite && <td><div className="row"><button className="btn ghost sm" onClick={() => { edit(t); window.scrollTo(0, 0); }}>Modifier</button>
                   <button className="btn ghost sm" title="Copie le TP (les fichiers déposés ne sont pas copiés, seulement les liens)" onClick={() => void act(() => api.insert('tps', {

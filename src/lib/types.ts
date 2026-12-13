@@ -63,6 +63,8 @@ export interface Tp {
   hours: number | null;
   system_ids: string[];
   competences: string[];
+  /** Critères d'évaluation travaillés (C1-1…), choisis parmi ceux des compétences du TP */
+  criteria?: string[];
   objective: string | null;
   teacher_id: string | null;
   teacher_label: string | null;

@@ -270,7 +270,7 @@ function defaults(table: string, row: Row): Row {
   const base: Row = { created_at: now() };
   switch (table) {
     case 'systems': Object.assign(base, { domain: 'ind', qty: 1, state: 'service', created_by: me }); break;
-    case 'tps': Object.assign(base, { domain: 'ind', system_ids: [], competences: [], documents: [], tool_ids: [], reusable: false, pair_size: 1, parent_id: null, room_id: null }); break;
+    case 'tps': Object.assign(base, { domain: 'ind', system_ids: [], competences: [], criteria: [], documents: [], tool_ids: [], reusable: false, pair_size: 1, parent_id: null, room_id: null }); break;
     case 'maintenance_plans': Object.assign(base, { priority: 'n', checklist: [], active: true }); break;
     case 'pfmp_periods': Object.assign(base, { status: 'planned' }); break;
     case 'faults': Object.assign(base, { description: null, tp_id: null, teacher_id: null, course_day: null, course_group: null, course_part: null, course_seq: null, resolution: null, created_by: me }); break;

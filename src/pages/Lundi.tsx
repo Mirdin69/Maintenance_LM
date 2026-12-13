@@ -95,7 +95,7 @@ export function Lundi({ groups, tps, level, canWrite }: { groups: string[]; tps:
         {room && <div><dt>Salle</dt><dd>{room}</dd></div>}
         {(tp || st.value) && <div><dt>{tp ? 'TP' : 'Activité'}</dt><dd><b>{tp ? tp.title : st.value.slice(4)}</b></dd></div>}
         {tp?.objective && <div><dt>Objectif</dt><dd>{tp.objective}</dd></div>}
-        {tp && tp.competences.length > 0 && <div><dt>Compétences</dt><dd>{tp.competences.join(' · ')}</dd></div>}
+        {tp && tp.competences.length > 0 && <div><dt>Compétences</dt><dd>{tp.competences.join(' · ')}{(tp.criteria ?? []).length > 0 && <span className="muted small"> — critères : {(tp.criteria ?? []).join(', ')}</span>}</dd></div>}
       </dl>
     );
   };

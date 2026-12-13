@@ -579,3 +579,9 @@ select.pc-room { width: 100%; margin-top: 2px; font-size: 0.72rem; padding: 1px 
 .timeline .tl-created::before { background: #c55a11; }
 .timeline .tl-resolved::before { background: #548235; }
 .timeline .tl-when { display: inline-block; min-width: 150px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Critères d'évaluation des TP */
+.crit-box { border: 1px solid var(--line, #d0d5dd); border-radius: 8px; margin: 8px 0 0; padding: 6px 10px; }
+.crit-box legend { font-size: .85rem; padding: 0 4px; }
+.crit { display: flex; gap: 6px; align-items: flex-start; font-size: .88rem; padding: 2px 0; }
+.crit-list { margin: 2px 0 6px; padding-left: 14px; font-size: .8rem; list-style: none; }

@@ -208,6 +208,126 @@ export const COMPETENCES: Record<string, string> = {
   C13: 'Communiquer avec le client/usager sur l’opération',
 };
 
+/** Critères d’évaluation de chaque compétence du référentiel MELEC (annexe Ib), numérotés dans l’ordre : C1-1, C1-2… */
+export const CRITERIA: Record<string, string[]> = {
+  C1: [
+    "Les informations nécessaires sont recueillies",
+    "Les contraintes techniques et d’exécution sont repérées",
+    "Les contraintes liées à l’efficacité énergétique sont repérées",
+    "Les risques professionnels sont évalués",
+    "Les mesures de prévention de santé et sécurité au travail sont proposées",
+    "Les contraintes environnementales sont recensées",
+    "Les interactions avec les autres intervenants sont repérées",
+    "Les habilitations et certifications nécessaires à l’opération sont identifiées",
+  ],
+  C2: [
+    "Après inventaire, les matériels, équipements et outillages manquants sont listés",
+    "Le bon d’approvisionnement ou bon de commande est complété",
+    "Les tâches sont réparties en fonction des habilitations et des certifications des électriciens affectés",
+    "La répartition des tâches prend en compte l’avancement des autres intervenants",
+    "Les activités sont organisées de manière chronologique",
+    "Les contraintes propres au poste de travail y compris environnementales sont prises en compte",
+    "Les activités sont (ré)organisées en fonction des aléas (techniques, organisationnels, …)",
+    "Les règles de santé et de sécurité au travail sont respectées",
+    "Le poste de travail est organisé avec ergonomie",
+    "Le poste de travail est approvisionné en matériels, équipements et outillages",
+    "Le lieu d’activité est restitué quotidiennement propre et en ordre",
+  ],
+  C3: [
+    "Le dossier technique des opérations est constitué et complet",
+    "La solution technique proposée répond au besoin du client et elle est pertinente",
+    "La solution technique proposée intègre les enjeux d’efficacité énergétique",
+  ],
+  C4: [
+    "Les matériels sont posés conformément aux prescriptions et règles de l’art",
+    "Le façonnage est réalisé conformément aux prescriptions et règles de l’art",
+    "Les câblages et les raccordements sont réalisés conformément aux prescriptions et règles de l’art",
+    "Les adaptations techniques nécessaires sont réalisées",
+    "Les réalisations respectent les contraintes liées à l’efficacité énergétique",
+    "Les autocontrôles sont réalisés et les fiches d’autocontrôles sont complétées",
+    "Les déchets sont triés et évacués de manière sélective",
+    "Le consommable est utilisé sans gaspillage",
+    "Les règles de santé et de sécurité au travail sont respectées",
+    "Les procédures de respect de l’environnement des lieux et des biens sont appliquées",
+  ],
+  C5: [
+    "Les contrôles (visuels, caractéristiques …) sont réalisés",
+    "Les mesures (électriques, dimensionnelles, …) sont réalisées",
+    "Les mesures liées à l’efficacité énergétique sont réalisées",
+    "Les essais adaptés sont réalisés",
+    "Les grandeurs contrôlées sont correctement interprétées au regard des prescriptions",
+    "Les règles de santé et de sécurité au travail sont respectées",
+  ],
+  C6: [
+    "Les réglages sont réalisés conformément aux prescriptions",
+    "Les réglages prennent en compte l’efficacité énergétique",
+    "Les paramétrages guidés sont réalisés conformément aux prescriptions",
+    "Les règles de santé et de sécurité au travail sont respectées",
+  ],
+  C7: [
+    "L’installation est mise en fonctionnement conformément aux prescriptions",
+    "Le fonctionnement est conforme aux spécifications du cahier des charges (y compris celles liées à l’efficacité énergétique)",
+    "Les opérations nécessaires à la levée de réserves sont faites",
+    "Les règles de santé et de sécurité au travail sont respectées",
+  ],
+  C8: [
+    "Les informations relatives au dysfonctionnement sont analysées",
+    "Le fonctionnement de l’installation est analysé",
+    "Le diagnostic est posé",
+    "Le diagnostic est pertinent et complet",
+    "Les règles de santé et de sécurité au travail sont respectées",
+  ],
+  C9: [
+    "Le matériel électrique à remplacer est identifié",
+    "Le matériel électrique à remplacer est correctement déposé",
+    "Le matériel électrique de remplacement est correctement choisi",
+    "Le matériel électrique de remplacement est correctement installé",
+    "Le fonctionnement est vérifié après rétablissement des énergies",
+    "Les règles de santé et de sécurité au travail sont respectées",
+  ],
+  C10: [
+    "Les applications numériques (logiciels de représentation graphique, de dimensionnement, de chiffrage, …) sont exploitées avec pertinence",
+    "La recherche d’information est faite avec pertinence",
+    "Les moyens et outils de communication numériques sont exploités avec pertinence",
+    "Les moyens et outils de communication sont exploités de manière éthique et responsable",
+  ],
+  C11: [
+    "Les documents à compléter sont identifiés",
+    "Les informations nécessaires sont identifiées",
+    "Les documents sont complétés ou modifiés correctement",
+  ],
+  C12: [
+    "Les informations nécessaires à la communication (les contraintes des autres intervenants, les aléas rencontrés, les consignes de la hiérarchie, la préparation de la réunion de chantier …) sont identifiées",
+    "Les contraintes techniques sont expliquées",
+    "Les choix technologiques sont argumentés",
+    "Les choix économiques sont expliqués",
+    "Les contraintes techniques liées à la performance énergétique de l’installation sont expliquées",
+    "L’état d’avancement de l’opération est justifié",
+    "Les difficultés sont remontées à la hiérarchie",
+  ],
+  C13: [
+    "Les besoins du client sont collectés",
+    "Les contraintes techniques d’utilisation et de performances énergétiques de l’installation sont expliquées",
+    "Les usages et le fonctionnement de l’installation sont maîtrisés par le client/l’usager",
+    "Les choix technologiques et économiques sont expliqués",
+    "L’état d’avancement de l’opération et ses contraintes sont expliqués",
+    "Les prestations complémentaires sont expliquées",
+    "La satisfaction client est collectée",
+  ],
+};
+
+/** Code d'un critère : compétence C1, rang 1 → « C1-1 » */
+export const criterionCode = (comp: string, index: number) => `${comp}-${index + 1}`;
+/** Tous les critères, dans l'ordre du référentiel */
+export const ALL_CRITERIA: Array<{ code: string; comp: string; label: string }> = Object.entries(CRITERIA).flatMap(([comp, l]) => l.map((label, i) => ({ code: criterionCode(comp, i), comp, label })));
+const CRITERION_LABEL = new Map(ALL_CRITERIA.map((c) => [c.code, c.label]));
+/** Libellé d'un critère (« Les informations nécessaires sont recueillies »), ou chaîne vide s'il n'existe pas */
+export const criterionLabel = (code: string) => CRITERION_LABEL.get(code) ?? '';
+/** Compétence d'un critère : « C12-3 » → « C12 » */
+export const criterionComp = (code: string) => /^(C\d+)-\d+$/.exec(code)?.[1] ?? null;
+/** Trie des codes de critères dans l'ordre du référentiel, sans doublon ni code inconnu */
+export const sortCriteria = (codes: string[]) => ALL_CRITERIA.filter((c) => codes.includes(c.code)).map((c) => c.code);
+
 /** Compétences communes du vademecum de Seconde (famille des métiers de la transition numérique et énergétique) */
 export const CC_LABELS: Record<string, string> = {
   CC11: 'Collecter les données nécessaires à l’intervention ou à la réalisation en utilisant les outils numériques',
