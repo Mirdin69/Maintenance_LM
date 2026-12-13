@@ -363,3 +363,24 @@ describe('nouvelle année scolaire', () => {
     expect(plan.noNewHolidays).toBe(false);
   });
 });
+
+describe('import de TP : critères d’évaluation', () => {
+  it('lit des critères (C1-1 C2-1 … C12-1) dans la colonne Compétences ou Critères et en déduit les compétences', async () => {
+    const { buildTps, parseTpPaste } = await import('@/lib/importTp');
+    const t = 'Titre\tNiveau\tCritères\nTP A\tSeconde\tC1-1 C2-1 C3-1 C4-1 C5-1 C6-1 C7-1 C8-1 C9-1 C10-1 C12-1';
+    const { ok, problems } = buildTps(parseTpPaste(t), [], []);
+    expect(problems).toEqual([]);
+    expect(ok[0].criteria).toEqual(['C1-1', 'C2-1', 'C3-1', 'C4-1', 'C5-1', 'C6-1', 'C7-1', 'C8-1', 'C9-1', 'C10-1', 'C12-1']);
+    expect(ok[0].competences).toEqual(['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C12']);
+    const mixed = buildTps([['', 'TP B', '', '', '', '', '', '', 'C3, C1-2, c4 - 1', '', '']], [], []);
+    expect(mixed.ok[0].criteria).toEqual(['C1-2', 'C4-1']);
+    expect(mixed.ok[0].competences).toEqual(['C1', 'C3', 'C4']);
+  });
+  it('signale un critère inconnu sans bloquer la ligne, et garde « C1-C2 » comme deux compétences', async () => {
+    const { buildTps } = await import('@/lib/importTp');
+    const { ok, problems } = buildTps([['', 'TP C', '', '', '', '', '', '', 'C1-C2', '', 'C1-99']], [], []);
+    expect(ok[0].competences).toEqual(['C1', 'C2']);
+    expect(ok[0].criteria).toEqual([]);
+    expect(problems.join(' ')).toContain('C1-99');
+  });
+});

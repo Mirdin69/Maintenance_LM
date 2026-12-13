@@ -1,8 +1,8 @@
-import { COMPETENCES, DOMAINS, LEVELS, displayName } from '@/lib/domain';
+import { ALL_CRITERIA, COMPETENCES, DOMAINS, LEVELS, criterionComp, displayName, sortCriteria } from '@/lib/domain';
 import { num } from '@/lib/paste';
 import type { Domain, Level, Profile, System } from '@/lib/types';
 
-export const TP_COLUMNS = ['Code', 'Titre', 'Niveau', 'Domaine', 'Durée (h)', 'Enseignant', 'Séquence', 'Objectif', 'Compétences', 'Systèmes'];
+export const TP_COLUMNS = ['Code', 'Titre', 'Niveau', 'Domaine', 'Durée (h)', 'Enseignant', 'Séquence', 'Objectif', 'Compétences', 'Systèmes', 'Critères'];
 
 const norm = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -28,7 +28,7 @@ function domain(v: string): Domain | null {
 export type TpRow = {
   code: string | null; title: string; level: Level; domain: Domain; hours: number | null;
   teacher_id: string | null; teacher_label: string | null; sequence_name: string | null; objective: string | null;
-  competences: string[]; system_ids: string[]; tool_ids: string[]; documents: never[]; reusable: boolean;
+  competences: string[]; criteria: string[]; system_ids: string[]; tool_ids: string[]; documents: never[]; reusable: boolean;
 };
 
 /** Transforme des lignes collées depuis Excel en TP. Les lignes invalides sont écartées avec un message ; les valeurs inconnues (compétence, système) sont signalées. */
@@ -52,10 +52,24 @@ export function buildTps(rows: string[][], profiles: Profile[], systems: System[
     const partial = who && !exact ? active.filter((p) => norm(displayName(p) + ' ' + p.email.split('@')[0].replace(/[._-]+/g, ' ')).includes(norm(who))) : [];
     const prof = exact ?? (partial.length === 1 ? partial[0] : undefined);
     const comps: string[] = [];
-    for (const c of (r[8] ?? '').split(/[\s,;/+\-–—]+/).filter(Boolean)) {
+    const crit: string[] = [];
+    // Critères d'évaluation (C1-1, C12-3…) : dans la colonne « Critères » ou mêlés aux compétences ; chacun ajoute sa compétence
+    const known = new Set(ALL_CRITERIA.map((c) => c.code));
+    const takeCriteria = (text: string) => text.replace(/\bC\s?(\d{1,2})\s?-\s?(\d{1,2})\b/gi, (m, a, b) => {
+      const code = `C${Number(a)}-${Number(b)}`;
+      if (!known.has(code)) problems.push(`${line} : critère « ${m} » inconnu, ignoré.`);
+      else if (!crit.includes(code)) crit.push(code);
+      return ' ';
+    });
+    const compText = takeCriteria(r[8] ?? '');
+    const critText = takeCriteria(r[10] ?? '').trim();
+    if (critText) problems.push(`${line} : « ${critText} » n'est pas un critère reconnu (exemple : C1-1), ignoré.`);
+    for (const c of compText.split(/[\s,;/+\-–—]+/).filter(Boolean)) {
       const k = c.toUpperCase();
       if (k in COMPETENCES) { if (!comps.includes(k)) comps.push(k); } else problems.push(`${line} : compétence « ${c} » inconnue, ignorée.`);
     }
+    for (const c of crit) { const k = criterionComp(c); if (k && !comps.includes(k)) comps.push(k); }
+    comps.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
     const sys: string[] = [];
     for (const name of (r[9] ?? '').split(/[;,|]/).map((s) => s.trim()).filter(Boolean)) {
       const s = systems.find((x) => norm(x.name) === norm(name));
@@ -66,7 +80,7 @@ export function buildTps(rows: string[][], profiles: Profile[], systems: System[
       code: (r[0] ?? '').trim().slice(0, 20) || null, title: title.slice(0, 160), level: lv, domain: dm, hours: h > 0 ? Math.min(99, h) : null,
       teacher_id: prof?.id ?? null, teacher_label: prof ? null : who.slice(0, 60) || null,
       sequence_name: (r[6] ?? '').trim().slice(0, 120) || null, objective: (r[7] ?? '').trim().slice(0, 500) || null,
-      competences: comps, system_ids: sys, tool_ids: [], documents: [], reusable: false,
+      competences: comps, criteria: sortCriteria(crit), system_ids: sys, tool_ids: [], documents: [], reusable: false,
     });
   });
   return { ok, problems };
@@ -76,7 +90,7 @@ export function buildTps(rows: string[][], profiles: Profile[], systems: System[
 const ALIASES: string[][] = [
   ['code', 'n', 'numero'], ['titre', 'nom', 'nom du tp', 'tp', 'intitule', 'libelle'], ['niveau', 'classe', 'annee'], ['domaine', 'famille'],
   ['duree (h)', 'duree', 'heures', 'h', 'volume'], ['enseignant', 'enseignante', 'prof', 'professeur', 'auteur'], ['sequence', 'sequence pedagogique'],
-  ['objectif', 'objectifs'], ['competences', 'competence'], ['systemes', 'systeme'],
+  ['objectif', 'objectifs'], ['competences', 'competence'], ['systemes', 'systeme'], ['criteres', 'critere', 'criteres d evaluation', 'criteres d\'evaluation'],
 ];
 
 /** Lit le texte collé : si la première ligne est un en-tête, les colonnes sont retrouvées par leur nom, dans n'importe quel ordre ; sinon l'ordre de TP_COLUMNS est supposé. */

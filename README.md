@@ -65,6 +65,7 @@ Application web pour les enseignants du bac pro MELEC : parc de systèmes, **sal
 - **Plusieurs cours dans une demi-journée** : dans le semainier, le bouton *+ cours* sous une case remplie ajoute un cours (jusqu'à 4) avec son TP et sa salle ; ✕ le retire. Les cours se partagent à parts égales le poids de la demi-journée (répartition annuelle) et sa durée (occupation des salles). La vue Semaine affiche une colonne par cours.
 - **Matin et après-midi différents** : pour un jour, choisir *Matin et après-midi* dans Calendrier donne deux lignes, chacune avec ses cours.
 
+- **Import de TP depuis Excel : critères** : une colonne « Critères » (ou les critères mêlés aux compétences) accepte des codes comme `C1-1 C2-1 C3-1 C12-1`, séparés par espaces, virgules ou points-virgules. Chaque critère ajoute sa compétence ; un code inconnu est signalé et ignoré.
 - **Mes niveaux uniquement** (Semainier et Catalogue des TP, cochée par défaut) : un enseignant ne voit que les niveaux où il intervient (déduits de ses TP, de ses cours dans le semainier et de ses groupes affectés) ; s'il intervient sur plusieurs niveaux, il les voit tous. Décochée, tous les niveaux sont proposés. Sans aucun TP ni cours, aucun filtre n'est appliqué.
 - **Voir comme un autre utilisateur** (gestionnaire) : menu du compte > « Voir comme… ». L'application s'affiche comme la verrait cet utilisateur (onglets, « Mes TP uniquement », accueil), en **lecture seule** ; un bandeau rappelle la vue et permet de « Revenir à ma vue ».
 
