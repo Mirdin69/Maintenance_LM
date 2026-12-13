@@ -33,14 +33,14 @@ export default function Synthese() {
         <section key={l.level} className="panel" aria-label={l.level}>
           <div className="row between">
             <h2>{l.level}</h2>
-            <span className={`chip ${STATE_TONE[l.state]}`}>{STATE_LABEL[l.state]}{l.state === 'bad' ? ` : ${l.missing.map((m) => m.comp).join(', ')}` : ''}</span>
+            <span className={`chip ${STATE_TONE[l.state]}`}>{STATE_LABEL[l.state]}{l.state === 'bad' && <> : {l.missing.map((m, i) => <span key={m.comp} title={`${m.comp} : ${COMPETENCES[m.comp]} (${m.have}/${m.target})`}>{i > 0 && ', '}{m.comp}</span>)}</>}</span>
           </div>
           {l.groups.length === 0 ? <Empty>Aucun TP posé au semainier pour ce niveau.</Empty> : (
             <>
               <p className="muted small">Groupes pris en compte : {l.groups.join(', ')}.</p>
               <div className="scroll">
                 <table className="tbl">
-                  <thead><tr><th></th>{comps.map((c) => <th key={c} className="num" title={COMPETENCES[c]}>{c}</th>)}</tr></thead>
+                  <thead><tr><th></th>{comps.map((c) => <th key={c} className="num" title={`${c} : ${COMPETENCES[c]}`}>{c}</th>)}</tr></thead>
                   <tbody>
                     <tr><td><b>Objectif</b></td>{comps.map((c) => <td key={c} className="num">{targets[l.level][c] || '—'}</td>)}</tr>
                     <tr><td><b>Séances</b></td>{comps.map((c) => {
@@ -56,9 +56,9 @@ export default function Synthese() {
                 <summary>Détail par critère d’évaluation</summary>
                 <div className="scroll">
                   <table className="tbl">
-                    <thead><tr><th>Critère</th>{comps.map((c) => <th key={c} className="num">{c}</th>)}</tr></thead>
+                    <thead><tr><th>Critère</th>{comps.map((c) => <th key={c} className="num" title={`${c} : ${COMPETENCES[c]}`}>{c}</th>)}</tr></thead>
                     <tbody>{Array.from({ length: maxCrit }, (_, i) => (
-                      <tr key={i}><td>n° {i + 1}</td>{comps.map((c) => <td key={c} className="num" title={CRITERIA[c][i] ?? ''}>{CRITERIA[c][i] === undefined ? '' : l.criteria[`${c}-${i + 1}`]}</td>)}</tr>
+                      <tr key={i}><td>n° {i + 1}</td>{comps.map((c) => <td key={c} className="num" title={CRITERIA[c][i] === undefined ? '' : `${c}-${i + 1} : ${CRITERIA[c][i]}`}>{CRITERIA[c][i] === undefined ? '' : l.criteria[`${c}-${i + 1}`]}</td>)}</tr>
                     ))}</tbody>
                   </table>
                 </div>

@@ -6,7 +6,7 @@ import { useNotes } from '@/components/Notifications';
 import { buildWarnings, isMyCell } from '@/lib/semainier';
 import { buildOccurrences } from '@/lib/occupancy';
 import { addDays, fmtDate, fmtShort, iso, mondayOf, minToHM } from '@/lib/dates';
-import { PRIORITIES, MAINT_STATUS, PURCHASE_STATUS, SYSTEM_STATES, eur } from '@/lib/domain';
+import { COMPETENCES, PRIORITIES, MAINT_STATUS, PURCHASE_STATUS, SYSTEM_STATES, eur } from '@/lib/domain';
 import { Chip, Empty, PageHead } from '@/components/ui';
 import { parseBlocks, pfmpOn } from '@/lib/pfmpBlocks';
 import { STATE_TONE, useSynthese } from './Synthese';
@@ -51,8 +51,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
         <div className="row between"><h2>Compétences à évaluer</h2><button className="btn ghost sm" onClick={() => go('synthese')}>Voir la synthèse</button></div>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
           {syn.levels.map((l) => (
-            <span key={l.level} className={`bubble ${STATE_TONE[l.state]}`} title={l.state === 'bad' ? l.missing.map((m) => `${m.comp} : ${m.have}/${m.target}`).join('\n') : STATE_LABEL[l.state]}>
-              <b>{l.level}</b> · {l.state === 'bad' ? `manque ${l.missing.map((m) => m.comp).join(', ')}` : STATE_LABEL[l.state]}
+            <span key={l.level} className={`bubble ${STATE_TONE[l.state]}`} title={l.state === 'bad' ? l.missing.map((m) => `${m.comp} ${COMPETENCES[m.comp]} : ${m.have}/${m.target} séances`).join('\n') : STATE_LABEL[l.state]}>
+              <b>{l.level}</b> · {l.state === 'bad' ? <>manque {l.missing.map((m, i) => <span key={m.comp} title={`${m.comp} : ${COMPETENCES[m.comp]} (${m.have}/${m.target})`}>{i > 0 && ', '}{m.comp}</span>)}</> : STATE_LABEL[l.state]}
             </span>
           ))}
         </div>
