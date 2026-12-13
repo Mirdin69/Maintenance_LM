@@ -24,6 +24,7 @@ export function effectiveTps(tps: Tp[]): Map<string, Tp> {
       system_ids: union(t.system_ids, ...sub.map((s) => s.system_ids)),
       tool_ids: union(t.tool_ids, ...sub.map((s) => s.tool_ids)),
       competences: union(t.competences, ...sub.map((s) => s.competences)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))),
+      cc: union(t.cc, ...sub.map((s) => s.cc)).sort(),
       criteria: sortCriteria(union(t.criteria, ...sub.map((s) => s.criteria))),
     }] as const;
   }));

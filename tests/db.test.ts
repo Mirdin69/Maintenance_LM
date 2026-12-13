@@ -17,6 +17,7 @@ const migration13 = readFileSync(new URL('../supabase/migrations/0013_salles_mul
 const migration14 = readFileSync(new URL('../supabase/migrations/0014_sous_tp.sql', import.meta.url), 'utf8');
 const migration15 = readFileSync(new URL('../supabase/migrations/0015_effectifs.sql', import.meta.url), 'utf8');
 const migration20 = readFileSync(new URL('../supabase/migrations/0020_criteres_tp.sql', import.meta.url), 'utf8');
+const migration21 = readFileSync(new URL('../supabase/migrations/0021_tne_et_bilans.sql', import.meta.url), 'utf8');
 const migration19 = readFileSync(new URL('../supabase/migrations/0019_pannes_pedagogiques.sql', import.meta.url), 'utf8');
 const migration18 = readFileSync(new URL('../supabase/migrations/0018_etats_systemes.sql', import.meta.url), 'utf8');
 const migration17 = readFileSync(new URL('../supabase/migrations/0017_salle_du_tp.sql', import.meta.url), 'utf8');
@@ -96,6 +97,7 @@ beforeAll(async () => {
   await db.exec(migration18);
   await db.exec(migration19);
   await db.exec(migration20);
+  await db.exec(migration21);
   await addUser('admin', 'Alexandre.V@lamache.org');
   await addUser('prof', 'collegue@lamache.org');
   await addUser('prof2', 'autre@lamache.org');
@@ -724,6 +726,15 @@ describe('migration 0010 : plusieurs cours dans une demi-journée', () => {
     await db.exec('reset role');
     expect(await fails("insert into public.tps (title, level, domain, criteria) values ('TP crit', 'Seconde', 'ind', '{C1-1,C4-3}')")).toBeNull();
     expect(await fails("insert into public.tps (title, level, domain, criteria) values ('TP mauvais', 'Seconde', 'ind', '{c1 1;drop}')")).toMatch(/check/);
+  });
+
+  it('TNE et séances bilan : codes contrôlés, une case peut ne contenir qu\u2019un bilan (0021)', async () => {
+    expect(await fails("insert into public.tps (title, level, domain, cc) values ('TP cc', 'Seconde', 'ind', '{CC11,CC42}')")).toBeNull();
+    expect(await fails("insert into public.tps (title, level, domain, cc) values ('TP cc2', 'Seconde', 'ind', '{x;y}')")).toMatch(/check/);
+    const [g] = await sql("select code from public.groups limit 1");
+    expect(await fails(`insert into public.planning_cells (day, group_code, part, seq, bilan, bilan_comps) values ('2026-11-02', '${g.code}', 'M', 1, true, '{C7,C11}')`)).toBeNull();
+    expect(await fails(`insert into public.planning_cells (day, group_code, part, seq) values ('2026-11-03', '${g.code}', 'M', 1)`)).toMatch(/check/);
+    expect(await fails(`insert into public.planning_cells (day, group_code, part, seq, bilan, bilan_comps) values ('2026-11-04', '${g.code}', 'M', 1, true, '{zz}')`)).toMatch(/check/);
   });
 
   it('pannes pédagogiques : horodatage et suivi écrits par la base, suppression seulement une fois résolue (0019)', async () => {

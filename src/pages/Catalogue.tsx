@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/state/auth';
 import { useAct, useStore } from '@/state/store';
-import { COMPETENCES, CRITERIA, DOMAINS, LEVELS, criterionCode, criterionComp, criterionLabel, sortCriteria } from '@/lib/domain';
+import { CC_LABELS, COMPETENCES, CRITERIA, DOMAINS, LEVELS, C_TO_CCFAMILY, ccItemsOfC, criterionCode, criterionComp, criterionLabel, sortCriteria } from '@/lib/domain';
 import type { Level, Tp } from '@/lib/types';
 import { DURATIONS, NO_FILTER, filterTps, isFiltered, sortTps, teacherKey, type Duration, type SortKey, type TpFilters } from '@/lib/tpFilter';
 import { AddPanel, ConfirmButton, Empty, Field, Options, PageHead, Seg } from '@/components/ui';
@@ -23,11 +23,13 @@ export default function Catalogue() {
   const [sys, setSys] = useState<string[]>([]);
   const [comp, setComp] = useState<string[]>([]);
   const [crit, setCrit] = useState<string[]>([]);
+  const [cc, setCc] = useState<string[]>([]);
+  const [formLevel, setFormLevel] = useState<Level>('Seconde');
   const [toolIds, setToolIds] = useState<string[]>([]);
   const [docs, setDocs] = useState<Doc[]>([]);
   const [viewing, setViewing] = useState<string | null>(null);
 
-  const edit = (t: Tp | null) => { setEditing(t); setSys(t?.system_ids ?? []); setComp(t?.competences ?? []); setCrit(t?.criteria ?? []); setToolIds(t?.tool_ids ?? []); setDocs(asDocs(t?.documents)); };
+  const edit = (t: Tp | null) => { setEditing(t); setSys(t?.system_ids ?? []); setComp(t?.competences ?? []); setCrit(t?.criteria ?? []); setCc(t?.cc ?? []); setFormLevel(t?.level ?? 'Seconde'); setToolIds(t?.tool_ids ?? []); setDocs(asDocs(t?.documents)); };
   const toggle = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
@@ -35,7 +37,7 @@ export default function Catalogue() {
     const f = new FormData(e.currentTarget);
     const row = {
       code: String(f.get('code')).trim() || null, title: String(f.get('title')).trim(), level: f.get('level'), domain: f.get('domain'),
-      hours: Number(f.get('hours')) || null, system_ids: sys, competences: comp, criteria: sortCriteria(crit.filter((c) => comp.includes(criterionComp(c) ?? ''))), tool_ids: toolIds, reusable: f.get('reusable') === 'on', pair_size: Number(f.get('pair_size')) || 1, parent_id: String(f.get('parent_id') ?? '') || null, room_id: String(f.get('room_id') ?? '') || null,
+      hours: Number(f.get('hours')) || null, system_ids: sys, competences: comp, criteria: sortCriteria(crit.filter((c) => comp.includes(criterionComp(c) ?? ''))), cc: formLevel === 'Seconde' ? Object.keys(CC_LABELS).filter((x) => cc.includes(x) && comp.some((c) => ccItemsOfC(c).includes(x))) : [], tool_ids: toolIds, reusable: f.get('reusable') === 'on', pair_size: Number(f.get('pair_size')) || 1, parent_id: String(f.get('parent_id') ?? '') || null, room_id: String(f.get('room_id') ?? '') || null,
       objective: String(f.get('objective')).trim() || null,
       teacher_id: String(f.get('teacher_id')) || null,
       teacher_label: String(f.get('teacher_id')) ? null : String(f.get('teacher_label')).trim() || null,
@@ -67,7 +69,7 @@ export default function Catalogue() {
           <form className="form" key={`${editing?.id ?? 'new'}-${formKey}`} onSubmit={submit}>
             <Field label="Code"><input className="in" name="code" maxLength={20} defaultValue={editing?.code ?? ''} placeholder="TP5" /></Field>
             <Field label="Titre *" wide><input className="in" name="title" required maxLength={160} defaultValue={editing?.title} /></Field>
-            <Field label="Niveau"><select className="in" name="level" defaultValue={editing?.level ?? 'Seconde'}><Options items={LEVELS.map((l) => [l, l])} /></select></Field>
+            <Field label="Niveau"><select className="in" name="level" value={formLevel} onChange={(e) => setFormLevel(e.target.value as Level)}><Options items={LEVELS.map((l) => [l, l])} /></select></Field>
             <Field label="Domaine"><select className="in" name="domain" defaultValue={editing?.domain ?? 'ind'}><Options items={Object.entries(DOMAINS)} /></select></Field>
             <Field label="Sous-TP de (TP principal)"><select className="in" name="parent_id" defaultValue={editing?.parent_id ?? ''}>
               <option value="">— Aucun : TP principal</option>
@@ -83,14 +85,19 @@ export default function Catalogue() {
             <div className="f wide"><span className="lab">Systèmes utilisés</span>
               <div className="picks">{data.systems.map((s) => <label key={s.id} className="pick"><input type="checkbox" checked={sys.includes(s.id)} onChange={() => setSys(toggle(sys, s.id))} />{s.name}</label>)}</div></div>
             <div className="f wide"><span className="lab">Compétences et critères d’évaluation</span>
-              <div className="picks">{Object.keys(COMPETENCES).map((c) => <label key={c} className="pick" title={COMPETENCES[c]}><input type="checkbox" checked={comp.includes(c)} onChange={() => { setComp(toggle(comp, c)); if (comp.includes(c)) setCrit(crit.filter((x) => criterionComp(x) !== c)); }} />{c}</label>)}</div>
+              <div className="picks">{Object.keys(COMPETENCES).map((c) => <label key={c} className="pick" title={COMPETENCES[c]}><input type="checkbox" checked={comp.includes(c)} onChange={() => { setComp(toggle(comp, c)); if (comp.includes(c)) { setCrit(crit.filter((x) => criterionComp(x) !== c)); setCc(cc.filter((x) => !ccItemsOfC(c).includes(x))); } }} />{c}</label>)}</div>
               {comp.length === 0 && <p className="muted small">Cochez une compétence pour choisir ses critères d’évaluation (C1-1, C1-2…).</p>}
               {Object.keys(COMPETENCES).filter((c) => comp.includes(c)).map((c) => (
                 <fieldset key={c} className="crit-box">
-                  <legend><b>{c}</b> · {COMPETENCES[c]}</legend>
+                  <legend><b>{c}</b> · {COMPETENCES[c]}{formLevel === 'Seconde' && C_TO_CCFAMILY[c] && <span className="muted"> · TNE {C_TO_CCFAMILY[c]}</span>}</legend>
                   {(CRITERIA[c] ?? []).map((label, k) => { const code = criterionCode(c, k); return (
                     <label key={code} className="crit"><input type="checkbox" checked={crit.includes(code)} onChange={() => setCrit(toggle(crit, code))} /><b>{code}</b> {label}</label>
                   ); })}
+                  {formLevel === 'Seconde' && ccItemsOfC(c).length > 0 && (
+                    <div className="crit-tne"><span className="muted small">Compétences communes TNE associées ({C_TO_CCFAMILY[c]})</span>
+                      {ccItemsOfC(c).map((x) => <label key={x} className="crit"><input type="checkbox" checked={cc.includes(x)} onChange={() => setCc(toggle(cc, x))} /><b>{x}</b> {CC_LABELS[x]}</label>)}
+                    </div>
+                  )}
                 </fieldset>
               ))}</div>
             <div className="f wide"><span className="lab">Outils nécessaires</span>
@@ -147,7 +154,7 @@ export default function Catalogue() {
               <tr key={t.id}>
                 <td><b>{t.code}</b> {t.title}{t.parent_id && <span className="sub">↳ Sous-TP de {data.tps.find((x) => x.id === t.parent_id)?.title ?? '—'}</span>}{data.tps.some((x) => x.parent_id === t.id) && <span className="sub">{data.tps.filter((x) => x.parent_id === t.id).length} sous-TP : {data.tps.filter((x) => x.parent_id === t.id).map((x) => x.code ?? x.title).join(', ')}</span>}{t.objective && <span className="sub">{t.objective}</span>}</td><td>{t.level}{(t.pair_size ?? 1) > 1 && <span className="sub">{t.pair_size === 2 ? 'Binôme' : t.pair_size === 3 ? 'Trinôme' : 'Par 4'}</span>}</td><td>{t.teacher_id ? who(t.teacher_id) : t.teacher_label ?? '—'}</td><td className="num">{t.hours ? `${t.hours} h` : '—'}</td>
                 <td>{t.system_ids.map((id) => systemById.get(id)?.name).filter(Boolean).join(', ') || '—'}</td>
-                <td>{t.competences.length ? t.competences.map((c) => { const cs = sortCriteria((t.criteria ?? []).filter((x) => criterionComp(x) === c)); return <div key={c} title={COMPETENCES[c]}><b>{c}</b>{cs.length > 0 && <span className="muted small"> {cs.map((x) => x.slice(c.length + 1)).join(', ')}</span>}{cs.length > 0 && <ul className="crit-list">{cs.map((x) => <li key={x}><b>{x}</b> {criterionLabel(x)}</li>)}</ul>}</div>; }) : '—'}</td>
+                <td>{t.competences.length ? t.competences.map((c) => { const cs = sortCriteria((t.criteria ?? []).filter((x) => criterionComp(x) === c)); return <div key={c} title={COMPETENCES[c]}><b>{c}</b>{cs.length > 0 && <span className="muted small"> {cs.map((x) => x.slice(c.length + 1)).join(', ')}</span>}{cs.length > 0 && <ul className="crit-list">{cs.map((x) => <li key={x}><b>{x}</b> {criterionLabel(x)}</li>)}</ul>}{(t.cc ?? []).filter((x) => ccItemsOfC(c).includes(x)).length > 0 && <div className="small" title={(t.cc ?? []).filter((x) => ccItemsOfC(c).includes(x)).map((x) => `${x} : ${CC_LABELS[x]}`).join('\n')}>TNE {(t.cc ?? []).filter((x) => ccItemsOfC(c).includes(x)).join(', ')}</div>}</div>; }) : '—'}</td>
                 <td>{asDocs(t.documents).length ? <button className="btn ghost sm" aria-pressed={viewing === t.id} onClick={() => setViewing(viewing === t.id ? null : t.id)}>{asDocs(t.documents).length} document{asDocs(t.documents).length > 1 ? 's' : ''}</button> : <span className="muted">—</span>}</td>
                 {canWrite && <td><div className="row"><button className="btn ghost sm" onClick={() => { edit(t); window.scrollTo(0, 0); }}>Modifier</button>
                   <button className="btn ghost sm" title="Copie le TP (les fichiers déposés ne sont pas copiés, seulement les liens)" onClick={() => void act(() => api.insert('tps', {

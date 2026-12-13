@@ -1,3 +1,4 @@
+import { eachDay, isoDow, parseISO } from './dates';
 import { SYSTEM_STATES, normalize } from './domain';
 import type { Part, PlanningCell, Profile, Tp } from './types';
 
@@ -206,4 +207,25 @@ export function courseTeachers(c: Pick<PlanningCell, 'teacher_ids' | 'teacher_la
   const own = [...(c?.teacher_ids ?? []).map((id) => who(id)), ...(c?.teacher_labels ?? [])].filter(Boolean);
   if (own.length) return own;
   return tp ? [tp.teacher_id ? who(tp.teacher_id) : tp.teacher_label ?? ''].filter(Boolean) : [];
+}
+
+/** Prochaine case libre d'un groupe à partir de `from` : jour travaillé, ni fermé (vacances, PFMP) ni déjà occupé. */
+export function nextFreeCell(
+  group: string,
+  cells: PlanningCell[],
+  from: string,
+  to: string,
+  weekdays: number[],
+  dayParts: Record<number, Part[]>,
+  blocked: (day: string) => boolean,
+): { day: string; part: Part } | null {
+  const mine = cells.filter((c) => c.group_code === group);
+  for (const day of eachDay(from, to)) {
+    const dow = isoDow(parseISO(day));
+    if (!weekdays.includes(dow) || blocked(day)) continue;
+    for (const part of dayParts[dow] ?? ['J']) {
+      if (!mine.some((c) => c.day === day && partsOverlap(part, c.part ?? 'J'))) return { day, part };
+    }
+  }
+  return null;
 }

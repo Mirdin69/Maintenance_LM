@@ -6,7 +6,7 @@ import { useNotes } from '@/components/Notifications';
 import { buildWarnings, isMyCell } from '@/lib/semainier';
 import { buildOccurrences } from '@/lib/occupancy';
 import { addDays, fmtDate, fmtShort, iso, mondayOf, minToHM } from '@/lib/dates';
-import { COMPETENCES, PRIORITIES, MAINT_STATUS, PURCHASE_STATUS, SYSTEM_STATES, eur } from '@/lib/domain';
+import { COMPETENCES, PRIORITIES, ccFamilyLabel, MAINT_STATUS, PURCHASE_STATUS, SYSTEM_STATES, eur } from '@/lib/domain';
 import { Chip, Empty, PageHead } from '@/components/ui';
 import { parseBlocks, pfmpOn } from '@/lib/pfmpBlocks';
 import { STATE_TONE, useSynthese } from './Synthese';
@@ -55,6 +55,9 @@ export default function Home({ go }: { go: (tab: string) => void }) {
               <b>{l.level}</b> · {l.state === 'bad' ? <>manque {l.missing.map((m, i) => <span key={m.comp} title={`${m.comp} : ${COMPETENCES[m.comp]} (${m.have}/${m.target})`}>{i > 0 && ', '}{m.comp}</span>)}</> : STATE_LABEL[l.state]}
             </span>
           ))}
+          <span className={`bubble ${STATE_TONE[syn.tne.state]}`} title={syn.tne.state === 'bad' ? syn.tne.missing.map((m) => `${m.fam} ${ccFamilyLabel(m.fam)} : ${m.have}/${m.target} séances`).join('\n') : STATE_LABEL[syn.tne.state]}>
+            <b>Seconde TNE</b> · {syn.tne.state === 'bad' ? <>manque {syn.tne.missing.map((m, i) => <span key={m.fam}>{i > 0 && ', '}{m.fam}</span>)}</> : STATE_LABEL[syn.tne.state]}
+          </span>
         </div>
         <p className="muted small">Rouge : des compétences sous l’objectif. Orange : objectifs tout juste atteints. Vert : objectifs dépassés. Gris : aucun objectif fixé (Administration, Objectifs d’évaluation).</p>
       </section>

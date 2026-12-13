@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/state/auth';
 import { useAct, useStore } from '@/state/store';
-import { LEVELS, byText, domainClass, domainLabel, levelOfGroup } from '@/lib/domain';
+import { COMPETENCES, LEVELS, byText, domainClass, domainLabel, levelOfGroup } from '@/lib/domain';
 import { GROUP_CODES } from '@/lib/domain';
 import { DAY_LONG, DAY_SHORT, addDays, fmtDate, fmtShort, iso, isoDow, mondayOf, parseISO, schoolYearBounds, schoolYearOf } from '@/lib/dates';
 import { parseBlocks, pfmpOn } from '@/lib/pfmpBlocks';
@@ -94,7 +94,7 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
         const ex = cells.get(cellKey(o.day, o.group, o.part ?? 'J', o.seq ?? 1));
         const key = { day: o.day, group_code: o.group, part: o.part ?? 'J', seq: o.seq ?? 1 };
         if (!patch.tp_id && !patch.label) {
-          if (ex?.note) await api.update('planning_cells', key, { ...patch, room_id: null });
+          if (ex?.note || ex?.bilan) await api.update('planning_cells', key, { ...patch, room_id: null });
           else if (ex) await api.remove('planning_cells', key);
         } else {
           await api.upsert('planning_cells', [rowOfOp(o)], CONFLICT_COLS);
@@ -108,6 +108,17 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
       }
     };
     void act(run, { ok, tables: ['planning_cells'], undo });
+  };
+  /** Séance bilan d'une case : cochée seule ou en parallèle du TP, avec les compétences évaluées (celles du TP si aucune) */
+  const setBilan = (day: string, group: string, part: Part, seq: number, c: PlanningCell | undefined, on: boolean, comps: string[]) => {
+    const key = { day, group_code: group, part, seq };
+    const prev = c ? { bilan: !!c.bilan, bilan_comps: c.bilan_comps ?? [] } : null;
+    const run = async () => {
+      if (!on && c && !c.tp_id && !c.label && !c.note) await api.remove('planning_cells', key);
+      else await api.upsert('planning_cells', [{ ...key, bilan: on, bilan_comps: on ? comps : [] }], CONFLICT_COLS);
+    };
+    const undo = async () => { if (!c) await api.remove('planning_cells', key); else await api.upsert('planning_cells', [{ ...key, ...prev }], CONFLICT_COLS); };
+    void act(run, { ok: on ? 'Séance bilan ajoutée.' : 'Séance bilan retirée.', tables: ['planning_cells'], undo });
   };
   const change = (day: string, group: string, part: Part, seq: number, value: string) => apply([{ day, group, part, seq, value }], 'Case modifiée.');
 
@@ -311,6 +322,20 @@ function Year({ groups, tps, cells, weekdays, dayParts, from, to, level, canWrit
                                     {c?.label && !known && !sequences.some((f) => f.title.slice(0, 60) === c.label) && <option value={`lab:${c.label}`}>{c.label}</option>}
                                   </optgroup>
                                 </select>
+                                {canWrite ? (
+                                  <label className={`bilan-chk no-print${c?.bilan ? ' on' : ''}`} title="Séance bilan : seule (case sans TP) ou en parallèle du TP">
+                                    <input type="checkbox" checked={!!c?.bilan} aria-label={`Séance bilan, ${where}`} onChange={(e) => setBilan(d, g, part, seq, c, e.target.checked, c?.bilan_comps ?? [])} /> Bilan
+                                  </label>
+                                ) : c?.bilan ? <span className="chip idle">Bilan{c.bilan_comps?.length ? ` : ${c.bilan_comps.join(', ')}` : ''}</span> : null}
+                                {c?.bilan && canWrite && (
+                                  <details className="pc-teachers no-print">
+                                    <summary aria-label={`Compétences évaluées par le bilan, ${where}`}>Évalue{c.bilan_comps?.length ? ` (${c.bilan_comps.join(', ')})` : tp ? ' : celles du TP' : ' : à choisir'}</summary>
+                                    <div className="picks">{Object.keys(COMPETENCES).map((k) => (
+                                      <label key={k} className="pick" title={COMPETENCES[k]}><input type="checkbox" checked={(c.bilan_comps ?? []).includes(k)}
+                                        onChange={(e) => setBilan(d, g, part, seq, c, true, e.target.checked ? [...(c.bilan_comps ?? []), k] : (c.bilan_comps ?? []).filter((x) => x !== k))} />{k}</label>
+                                    ))}</div>
+                                  </details>
+                                )}
                                 {c && value && (canWrite ? (
                                   <select className="pc-room" value={c.room_id ?? ''} aria-label={`Salle, ${where}`} onChange={(e) => setRoom(c, e.target.value)}>
                                     <option value="">{tp?.room_id ? `Salle conseillée (${roomName(tp.room_id)})` : 'Salle…'}</option>
@@ -439,10 +464,10 @@ function Week({ groups, cells, weekdays, dayParts, tpById }: CommonProps & { tpB
                       const tp = c?.tp_id ? tpById.get(c.tp_id) : undefined;
                       if (onlyMine && !isMyCell(c, tp, profile)) return <td key={k} className="dim">{ri === 0 ? '·' : ''}</td>;
                       if (ri === 2) return <td key={k} className={tp ? `dom sub ${domainClass(tp.domain)}` : ''}>{c && (tp || c.label) ? roomsLabel(c, tp) : ''}</td>;
-                      if (!tp) return <td key={k} className={c?.label ? 'dim' : ''}>{ri === 0 ? c?.label ?? '' : ri === 1 ? courseTeachers(c, undefined, who).join(' / ') : ri === 4 ? c?.note ?? '' : ''}</td>;
+                      if (!tp) return <td key={k} className={c?.label || c?.bilan ? 'dim' : ''}>{ri === 0 ? c?.label ?? (c?.bilan ? 'Bilan' : '') : ri === 1 ? courseTeachers(c, undefined, who).join(' / ') : ri === 4 ? c?.note ?? '' : ''}</td>;
                       if (ri === 0) return <td key={k} className={`dom ${domainClass(tp.domain)}`} title={tp.code ?? undefined}>{domainLabel(tp.domain)}</td>;
                       if (ri === 1) return <td key={k} className={`dom sub ${domainClass(tp.domain)}`}>{courseTeachers(c, tp, who).join(' / ')}</td>;
-                      if (ri === 3) return <td key={k} className={`dom sub ${domainClass(tp.domain)}`}>{tp.title}</td>;
+                      if (ri === 3) return <td key={k} className={`dom sub ${domainClass(tp.domain)}`}>{tp.title}{c?.bilan && <b> + bilan</b>}</td>;
                       if (ri === 4) return <td key={k} className={`dom sub ${domainClass(tp.domain)}`}>{tp.objective}</td>;
                       return <td key={k} className={`dom sub ${domainClass(tp.domain)}`}>{tp.competences.join(' · ')}</td>;
                     })}

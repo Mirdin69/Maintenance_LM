@@ -358,6 +358,15 @@ export const CC_LABELS: Record<string, string> = {
   CC92: 'Expliquer le fonctionnement et l’utilisation de l’installation au client et/ou à l’exploitant',
 };
 
+/** Famille de compétences communes TNE associée à une compétence MELEC : C1 → CC1, C6 → CC5 (C5, C9, C10, C12 n'en ont pas) */
+export const C_TO_CCFAMILY: Record<string, string> = { C1: 'CC1', C2: 'CC2', C3: 'CC3', C4: 'CC4', C6: 'CC5', C7: 'CC6', C8: 'CC7', C11: 'CC8', C13: 'CC9' };
+/** Compétences communes (CC11…) rattachées à une compétence MELEC */
+export const ccItemsOfC = (c: string): string[] => Object.keys(CC_LABELS).filter((cc) => cc.slice(0, 3) === C_TO_CCFAMILY[c]);
+/** Famille d'une compétence commune : CC12 → CC1 */
+export const ccFamily = (cc: string) => cc.slice(0, 3);
+/** Intitulé court des familles CC1…CC9, d'après la correspondance avec le référentiel */
+export const ccFamilyLabel = (fam: string): string => { const c = Object.entries(C_TO_CCFAMILY).find(([, f]) => f === fam)?.[0]; return c ? COMPETENCES[c] : fam; };
+
 /** Correspondance du vademecum : CC1 ↔ C1, CC2 ↔ C2, CC3 ↔ C3, CC4 ↔ C4, CC5 ↔ C6, CC6 ↔ C7, CC7 ↔ C8, CC8 ↔ C11, CC9 ↔ C13 */
 const CC_TO_C: Record<string, string> = { '1': 'C1', '2': 'C2', '3': 'C3', '4': 'C4', '5': 'C6', '6': 'C7', '7': 'C8', '8': 'C11', '9': 'C13' };
 /** Compétence MELEC du référentiel qui correspond à une compétence commune (CC11 → C1), ou null */

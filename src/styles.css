@@ -593,3 +593,14 @@ select.pc-room { width: 100%; margin-top: 2px; font-size: 0.72rem; padding: 1px 
 .bubble.ok { background: #1f8a4c; }
 
 .pfmp { background: repeating-linear-gradient(45deg, #eef2ff, #eef2ff 6px, #e0e7ff 6px, #e0e7ff 12px); color: #3730a3; font-weight: 600; text-align: center; }
+
+.crit-tne { border-top: 1px dashed var(--line, #d0d5dd); margin-top: 6px; padding-top: 4px; }
+
+.suggest { margin: 6px 0; }
+.suggest-row { padding: 3px 0; border-bottom: 1px dashed var(--line, #e4e7ec); gap: 8px; }
+
+/* Séance bilan : discret tant qu'elle n'est pas cochée */
+.bilan-chk { display: inline-flex; gap: 4px; align-items: center; font-size: .72rem; color: #667085; opacity: .35; cursor: pointer; }
+.course:hover .bilan-chk, .course:focus-within .bilan-chk, .bilan-chk.on { opacity: 1; }
+.bilan-chk.on { color: #3730a3; font-weight: 600; }
+@media (hover: none) { .bilan-chk { opacity: .8; } }

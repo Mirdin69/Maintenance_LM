@@ -65,6 +65,8 @@ export interface Tp {
   competences: string[];
   /** Critères d'évaluation travaillés (C1-1…), choisis parmi ceux des compétences du TP */
   criteria?: string[];
+  /** Compétences communes TNE (CC11…) travaillées, en Seconde */
+  cc?: string[];
   objective: string | null;
   teacher_id: string | null;
   teacher_label: string | null;
@@ -246,6 +248,10 @@ export interface PlanningCell {
   tp_id: string | null;
   label: string | null;
   note: string | null;
+  /** Séance bilan (seule ou en parallèle d'un TP) */
+  bilan?: boolean;
+  /** Compétences évaluées par le bilan ; vide = celles du TP */
+  bilan_comps?: string[];
   updated_by: string | null;
   updated_at: string;
 }
