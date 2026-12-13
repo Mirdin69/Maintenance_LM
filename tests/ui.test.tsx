@@ -13,6 +13,7 @@ const open = async (as: string, tab: string, studentsOn = true) => {
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.localStorage.setItem('parc:sem-levels', 'non'); window.localStorage.setItem('parc:cat-levels', 'non');
   window.localStorage.setItem('parc:cat-mine', 'non'); // les tests voient tous les TP, sauf ceux qui testent la case « Mes TP uniquement »
   window.location.hash = '';
 });
@@ -1193,5 +1194,19 @@ describe('mardi en Première : bloc de 3 h avec un enseignant', () => {
       expect(rows[3].querySelectorAll('td')[0].textContent).toContain('REM');
       expect(rows[2].querySelectorAll('td')[0].textContent).toContain('REM');
     });
+  });
+});
+
+describe('mes niveaux uniquement', () => {
+  it('le semainier ne propose que les niveaux de l’enseignant, avec une case pour voir les autres', async () => {
+    window.localStorage.removeItem('parc:sem-levels');
+    await open('prof', 'semainier');
+    const box = await screen.findByLabelText('Mes niveaux uniquement') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Seconde' }) && screen.queryByRole('button', { name: 'Première' }) && screen.queryByRole('button', { name: 'Terminale' })).toBeNull();
+    await userEvent.click(box);
+    expect(screen.getByRole('button', { name: 'Seconde' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Première' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Terminale' })).toBeInTheDocument();
   });
 });

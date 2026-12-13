@@ -10,6 +10,7 @@ import { parseBlocks, pfmpOn } from '@/lib/pfmpBlocks';
 import { isoWeek, monthBlocks, partsFor, periodOn, weekdaysFor } from '@/lib/calendar';
 import { CONFLICT_COLS, MAX_SEQ, PARTS, PART_LABEL, SPECIAL_LABELS, buildWarnings, cellKey, cellPatch, carouselOps, cellValue, copyWeekOps, courseTeachers, cellRoomId, cellRoomIds, hoursOf, indexCells, isMyCell, rowOfOp, weekNeeds, type CellOp } from '@/lib/semainier';
 import { usePersisted } from '@/hooks/usePersisted';
+import { useMyLevels } from '@/hooks/useMyLevels';
 import { useMedia } from '@/hooks/useMedia';
 import type { Level, Part, PlanningCell, Tp } from '@/lib/types';
 import { effectiveTps } from '@/lib/subtp';
@@ -31,7 +32,9 @@ export default function Semainier() {
   const [minePref, setMinePref] = usePersisted<'oui' | 'non'>('sem-mine', 'non', ['oui', 'non']);
   const onlyMine = minePref === 'oui' && !!profile;
   const [view, setView] = usePersisted<View>('sem-view', typeof window !== 'undefined' && window.innerWidth < 700 ? 'semaine' : 'annee', VIEWS);
-  const [level, setLevel] = usePersisted<Level>('sem-level', 'Seconde', LEVELS);
+  const [levelPref, setLevel] = usePersisted<Level>('sem-level', 'Seconde', LEVELS);
+  const lv = useMyLevels('sem-levels', LEVELS);
+  const level: Level = lv.visible.includes(levelPref) ? levelPref : lv.visible[0];
 
   const groups = GROUP_CODES.filter((g) => levelOfGroup(g) === level);
   const tps = useMemo(() => data.tps.filter((t) => t.level === level && !t.parent_id).sort(byText((t) => t.code ?? t.title)), [data.tps, level]);
@@ -53,7 +56,10 @@ export default function Semainier() {
         {(view === 'annee' || view === 'semaine' || view === 'jour') && profile && (
           <label className="row" title="Décochée, vous voyez aussi les TP des autres enseignants"><input type="checkbox" checked={minePref === 'oui'} onChange={(e) => setMinePref(e.target.checked ? 'oui' : 'non')} /> Mes TP uniquement</label>
         )}
-        {view !== 'mes' && view !== 'besoins' && <Seg<Level> label="Niveau" value={level} onChange={setLevel} items={LEVELS.map((l) => [l, l])} />}
+        {view !== 'mes' && view !== 'besoins' && <Seg<Level> label="Niveau" value={level} onChange={setLevel} items={lv.visible.map((l) => [l, l])} />}
+        {view !== 'mes' && view !== 'besoins' && lv.restrictable && (
+          <label className="row" title={`Vos niveaux : ${lv.mine.join(', ')}. Décochée, vous voyez aussi les autres niveaux.`}><input type="checkbox" checked={lv.on} onChange={(e) => lv.setOn(e.target.checked)} /> Mes niveaux uniquement</label>
+        )}
       </div>
       {view === 'annee' && <Year onlyMine={onlyMine} groups={groups} tps={tps} cells={cells} weekdays={weekdays} dayParts={dayParts} from={from} to={to} level={level} canWrite={canWrite} teacherOf={teacherOf} />}
       {view === 'semaine' && <Week onlyMine={onlyMine} groups={groups} cells={cells} weekdays={weekdays} dayParts={dayParts} tpById={tpById} teacherOf={teacherOf} />}

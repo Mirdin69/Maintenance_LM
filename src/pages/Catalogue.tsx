@@ -3,6 +3,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/state/auth';
 import { isMine } from '@/lib/semainier';
 import { usePersisted } from '@/hooks/usePersisted';
+import { useMyLevels } from '@/hooks/useMyLevels';
 import { useAct, useStore } from '@/state/store';
 import { CC_LABELS, COMPETENCES, CRITERIA, DOMAINS, LEVELS, C_TO_CCFAMILY, ccItemsOfC, criterionCode, criterionComp, criterionLabel, sortCriteria } from '@/lib/domain';
 import type { Level, Tp } from '@/lib/types';
@@ -18,6 +19,7 @@ export default function Catalogue() {
   const { canWrite, isAdmin, profile } = useAuth();
   const [minePref, setMinePref] = usePersisted<'oui' | 'non'>('cat-mine', 'oui', ['oui', 'non']);
   const onlyMine = minePref === 'oui' && !!profile;
+  const lv = useMyLevels('cat-levels', LEVELS);
   const act = useAct();
   const [formKey, setFormKey] = useState(0);
   const [editing, setEditing] = useState<Tp | null>(null);
@@ -54,7 +56,7 @@ export default function Catalogue() {
   };
 
   const teacherName = (t: Tp) => (t.teacher_id ? who(t.teacher_id) : t.teacher_label ?? '');
-  const list = sortTps(filterTps(data.tps, filters, teacherName), sort.key, sort.dir, teacherName).filter((t) => !onlyMine || isMine(t, profile));
+  const list = sortTps(filterTps(data.tps, filters, teacherName), sort.key, sort.dir, teacherName).filter((t) => !onlyMine || isMine(t, profile)).filter((t) => lv.visible.includes(t.level));
   // Enseignants proposés dans le filtre : ceux qui ont au moins un TP
   const teacherOptions = [...new Map(data.tps.filter((t) => teacherKey(t)).map((t) => [teacherKey(t), teacherName(t)])).entries()].sort((a, b) => a[1].localeCompare(b[1], 'fr'));
   const usedDomains = [...new Set(data.tps.map((t) => t.domain))];
@@ -123,7 +125,7 @@ export default function Catalogue() {
       )}
       <section className="panel">
         <div className="row between"><h2>Catalogue ({list.length}{list.length !== data.tps.length ? ` sur ${data.tps.length}` : ''})</h2>
-          <Seg<Level | ''> label="Niveau" value={filters.level as Level | ''} onChange={(v) => setF({ level: v })} items={[['', 'Tous'], ...LEVELS.map((l) => [l, l] as [Level, string])]} /></div>
+          <Seg<Level | ''> label="Niveau" value={filters.level as Level | ''} onChange={(v) => setF({ level: v })} items={[['', lv.on ? 'Mes niveaux' : 'Tous'], ...lv.visible.map((l) => [l, l] as [Level, string])]} />{lv.restrictable && <label className="row" title={`Vos niveaux : ${lv.mine.join(', ')}`}><input type="checkbox" checked={lv.on} onChange={(e) => lv.setOn(e.target.checked)} /> Mes niveaux uniquement</label>}</div>
         <div className="tp-filters no-print" role="search" aria-label="Rechercher et filtrer les TP">
           <input className="in" type="search" aria-label="Rechercher un TP" placeholder="Rechercher : titre, code, objectif, enseignant, compétence…" value={filters.q} onChange={(e) => setF({ q: e.target.value })} />
           <select className="in" aria-label="Filtrer par enseignant" value={filters.teacher} onChange={(e) => setF({ teacher: e.target.value })}>

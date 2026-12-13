@@ -615,3 +615,19 @@ describe('jours dédiés : lundi Seconde, mardi Première, mercredi Terminale', 
     expect(capErrors(DAY_CFG.Seconde, [[st, st, st]], rows)).toEqual([]);
   });
 });
+
+describe('niveaux d’un enseignant', () => {
+  it('déduit les niveaux de ses TP, de ses cours et de ses groupes', async () => {
+    const { levelsOfTeacher } = await import('@/lib/semainier');
+    const { levelOfGroup } = await import('@/lib/domain');
+    const me = { id: 'me', email: 'a@lamache.org', full_name: 'Alexandre' } as any;
+    const data = {
+      tps: [{ id: 't1', level: 'Terminale', teacher_id: 'me', teacher_label: null }, { id: 't2', level: 'Seconde', teacher_id: 'other', teacher_label: null }] as any[],
+      planning_cells: [{ day: '2026-12-01', group_code: '1PB1.1', part: 'M', seq: 1, tp_id: 't2', label: null, teacher_ids: ['me'], teacher_labels: [] }] as any[],
+      teacher_groups: [],
+    };
+    expect(levelsOfTeacher(me, data, levelOfGroup)).toEqual(['Première', 'Terminale']);
+    expect(levelsOfTeacher(null, data, levelOfGroup)).toEqual([]);
+    expect(levelsOfTeacher({ ...me, id: 'x', email: 'zz@lamache.org', full_name: 'Zz' }, data, levelOfGroup)).toEqual([]);
+  });
+});

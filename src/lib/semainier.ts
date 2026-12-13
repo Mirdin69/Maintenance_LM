@@ -1,6 +1,6 @@
 import { eachDay, isoDow, parseISO } from './dates';
 import { SYSTEM_STATES, normalize } from './domain';
-import type { Part, PlanningCell, Profile, Tp } from './types';
+import type { Level, Part, PlanningCell, Profile, Tp } from './types';
 
 export const SPECIAL_LABELS = [
   'Période d’observation',
@@ -228,4 +228,23 @@ export function nextFreeCell(
     }
   }
   return null;
+}
+
+/** Niveaux sur lesquels intervient un enseignant : ses TP, ses cours du semainier et ses groupes affectés */
+export function levelsOfTeacher(
+  me: Profile | null,
+  data: { tps: Tp[]; planning_cells: PlanningCell[]; teacher_groups: Array<{ profile_id: string; group_code: string }> },
+  levelOfGroup: (g: string | null | undefined) => Level | null,
+): Level[] {
+  if (!me) return [];
+  const tpById = new Map(data.tps.map((t) => [t.id, t]));
+  const out = new Set<Level>();
+  for (const t of data.tps) if (isMine(t, me)) out.add(t.level);
+  for (const g of data.teacher_groups) if (g.profile_id === me.id) { const l = levelOfGroup(g.group_code); if (l) out.add(l); }
+  for (const c of data.planning_cells) {
+    if (!c.tp_id && !(c.teacher_ids ?? []).length) continue;
+    const tp = c.tp_id ? tpById.get(c.tp_id) : undefined;
+    if (isMyCell(c, tp, me)) { const l = levelOfGroup(c.group_code); if (l) out.add(l); }
+  }
+  return (['Seconde', 'Première', 'Terminale'] as Level[]).filter((l) => out.has(l));
 }
