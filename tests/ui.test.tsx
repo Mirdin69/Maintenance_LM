@@ -1210,3 +1210,26 @@ describe('mes niveaux uniquement', () => {
     expect(screen.getByRole('button', { name: 'Terminale' })).toBeInTheDocument();
   });
 });
+
+describe('mises à jour du site', () => {
+  it('une note active s’affiche en pop-up une seule fois par personne', async () => {
+    const { iso } = await import('@/lib/dates');
+    const { serializeNotes } = await import('@/lib/releaseNotes');
+    const d = new Date(); const e = new Date(); e.setDate(e.getDate() + 3);
+    await openWith('admin', 'accueil', async () => { await api.upsert('settings', [{ key: 'release_notes', value: serializeNotes([{ id: 'n1', title: 'Nouveau semainier', body: '- Mardi pour la Première', start: iso(d), end: iso(e), enabled: true, rev: 1 }]) }], 'key'); });
+    const dlg = await screen.findByRole('dialog', { name: /Nouveau semainier/ });
+    expect(dlg).toHaveTextContent('Mardi pour la Première');
+    await userEvent.click(screen.getByRole('button', { name: 'Compris' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Nouveau semainier/ })).toBeNull());
+    expect(window.localStorage.getItem('parc:note-vue-n1-1')).toBe('1');
+  });
+  it('un gestionnaire crée une note et voit l’historique dans Administration', async () => {
+    await open('admin', 'admin');
+    await adminTo('Mises à jour');
+    expect(await screen.findByText(/Historique des mises à jour du site/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Nouvelle note' }));
+    await userEvent.type(await screen.findByLabelText('Titre'), 'Bienvenue');
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('cell', { name: 'Bienvenue' })).toBeInTheDocument();
+  });
+});

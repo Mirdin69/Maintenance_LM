@@ -384,3 +384,17 @@ describe('import de TP : critères d’évaluation', () => {
     expect(problems.join(' ')).toContain('C1-99');
   });
 });
+
+describe('notes de mise à jour', () => {
+  it('ne présente que les notes actives, dans leur période et pas encore fermées', async () => {
+    const { parseNotes, serializeNotes, visibleNotes, noteBlocks, noteKey } = await import('@/lib/releaseNotes');
+    const mk = (id: string, start: string, end: string, enabled = true, rev = 1) => ({ id, title: 'T' + id, body: '', start, end, enabled, rev });
+    const notes = parseNotes(serializeNotes([mk('a', '2026-12-01', '2026-12-20'), mk('b', '2026-12-15', '2026-12-31'), mk('c', '2026-11-01', '2026-11-30'), mk('d', '2026-12-01', '2026-12-20', false)]));
+    expect(visibleNotes(notes, '2026-12-14', () => false).map((n) => n.id)).toEqual(['a']);
+    expect(visibleNotes(notes, '2026-12-20', () => false).map((n) => n.id).sort()).toEqual(['a', 'b']);
+    expect(visibleNotes(notes, '2026-12-14', (n) => n.id === 'a')).toEqual([]);
+    expect(noteKey(mk('a', '', '', true, 2))).not.toBe(noteKey(mk('a', '', '', true, 1)));
+    expect(parseNotes('pas du json')).toEqual([]);
+    expect(noteBlocks('Intro\n- un\n- deux\n\nFin')).toEqual([{ kind: 'p', text: 'Intro' }, { kind: 'ul', items: ['un', 'deux'] }, { kind: 'p', text: 'Fin' }]);
+  });
+});

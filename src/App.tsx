@@ -1,3 +1,4 @@
+import ReleaseNotesPopup from '@/components/ReleaseNotesPopup';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/state/auth';
@@ -416,6 +417,7 @@ function Shell() {
       )}
       {pwd && <PasswordDialog first={!user?.hasPassword} onClose={() => setPwd(false)} />}
       {fault && <ReportFault onClose={() => setFault(false)} />}
+      <ReleaseNotesPopup />
       {viewingAs && (
         <div className="notice no-print" role="status">
           <span>Vue de <b>{displayName(viewingAs)}</b> ({ROLES[viewingAs.role]}) — lecture seule : rien n’est modifié.</span>
