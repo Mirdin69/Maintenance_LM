@@ -99,3 +99,24 @@ describe('import de planning', () => {
     expect(u.tps.map((t) => t.title)).toEqual(['TP A', 'TP B']);
   });
 });
+
+describe('fichier type des TP', () => {
+  it('le fichier type se relit : les exemples sont ignorés, une ligne ajoutée est importée avec ses critères', async () => {
+    const { tpTemplate, tpFileToText } = await import('@/lib/tpTemplate');
+    const { parseTpPaste, buildTps } = await import('@/lib/importTp');
+    const ExcelJS = (await import('exceljs')).default;
+    const blob = await tpTemplate();
+    const buf = await blob.arrayBuffer();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['TP', 'Aide']);
+    const empty = new File([buf], 'modele-tp.xlsx');
+    expect(buildTps(parseTpPaste(await tpFileToText(empty)), [], []).ok).toEqual([]);
+    wb.getWorksheet('TP')!.addRow(['TP-9', 'Mon TP', 'Terminale', '', 3, '', '', 'Objectif', '', '', 'C1-1 C3-2']);
+    const filled = new File([await wb.xlsx.writeBuffer()], 'mes-tp.xlsx');
+    const { ok, problems } = buildTps(parseTpPaste(await tpFileToText(filled)), [], []);
+    expect(problems).toEqual([]);
+    expect(ok).toHaveLength(1);
+    expect(ok[0]).toMatchObject({ code: 'TP-9', title: 'Mon TP', level: 'Terminale', hours: 3, criteria: ['C1-1', 'C3-2'], competences: ['C1', 'C3'] });
+  });
+});

@@ -11,6 +11,7 @@ import { DURATIONS, NO_FILTER, filterTps, isFiltered, sortTps, teacherKey, type 
 import { AddPanel, ConfirmButton, Empty, Field, Options, PageHead, Seg } from '@/components/ui';
 import { DocsEditor, DocsViewer } from '@/components/Docs';
 import { PasteImport } from '@/components/PasteImport';
+import { tpFileToText, tpTemplate } from '@/lib/tpTemplate';
 import { TP_COLUMNS, buildTps, parseTpPaste } from '@/lib/importTp';
 import { asDocs, cleanDocs, dropFiles, orphanPaths, type Doc } from '@/lib/docs';
 
@@ -115,7 +116,7 @@ export default function Catalogue() {
         </AddPanel>
       )}
       {canWrite && (
-        <PasteImport summary="Coller une liste de TP depuis Excel" columns={TP_COLUMNS} max={300} parse={parseTpPaste}
+        <PasteImport summary="Coller une liste de TP depuis Excel" columns={TP_COLUMNS} max={300} parse={parseTpPaste} template={{ filename: 'modele-tp.xlsx', build: tpTemplate }} fileToText={tpFileToText}
           notes={(rows) => buildTps(rows, data.profiles, data.systems).problems}
           onImport={async (rows) => {
             const { ok } = buildTps(rows, data.profiles, data.systems);
