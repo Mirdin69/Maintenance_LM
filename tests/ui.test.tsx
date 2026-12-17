@@ -1233,3 +1233,23 @@ describe('mises à jour du site', () => {
     expect(await screen.findByRole('cell', { name: 'Bienvenue' })).toBeInTheDocument();
   });
 });
+
+describe('notes sur un TP', () => {
+  it('ajoute une note de vigilance depuis le catalogue, la filtre et la supprime', async () => {
+    await open('prof', 'catalogue');
+    const btns = await screen.findAllByRole('button', { name: /^Noter$/ });
+    await userEvent.click(btns[0]);
+    const form = await screen.findByRole('form', { name: 'Note sur le TP' });
+    await userEvent.type(within(form).getByLabelText('Note'), 'Consigner avant de câbler');
+    await userEvent.click(within(form).getByRole('button', { name: 'Ajouter la note' }));
+    expect(await screen.findByText('Consigner avant de câbler')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Point de vigilance \(1\)/ })).toBeInTheDocument();
+    expect((await api.select('tp_notes'))).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer', hidden: false }));
+  });
+  it('un lecteur lit les notes sans pouvoir en ajouter', async () => {
+    await openWith('lecture', 'catalogue', async () => {});
+    expect(screen.queryByRole('button', { name: /^Noter$/ })).toBeNull();
+  });
+});

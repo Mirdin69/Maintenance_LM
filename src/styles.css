@@ -613,3 +613,11 @@ select.pc-room { width: 100%; margin-top: 2px; font-size: 0.72rem; padding: 1px 
   .row.between { flex-wrap: wrap; gap: 6px; }
 }
 .suggest-row .row { flex-wrap: nowrap; }
+
+/* Notes sur un TP */
+.notes { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.note { border: 1px solid var(--line, #d0d5dd); border-left-width: 5px; border-radius: 8px; padding: .6rem .8rem; }
+.note.ok { border-left-color: #2e8b57; }
+.note.warn { border-left-color: #d98a00; }
+.note.bad { border-left-color: #c0392b; }
+.note p { margin: .3rem 0; }

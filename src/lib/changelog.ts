@@ -2,6 +2,10 @@
 export interface Release { date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { date: '2026-12-17', title: 'Notes sur les TP', items: [
+    'Catalogue des TP > Notes : ce qui s’est bien passé, ce qui est à améliorer, points de vigilance, avec groupe et séance facultatifs.',
+    'Fichier type Excel pour lister et ajouter des TP.',
+  ] },
   { date: '2026-12-14', title: 'Historique des mises à jour et notes en pop-up', items: [
     'Administration > Mises à jour : historique du site et notes de mise à jour affichées en pop-up pendant une durée limitée (modifiables par un gestionnaire).',
   ] },

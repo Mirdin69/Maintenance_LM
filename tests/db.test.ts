@@ -17,6 +17,7 @@ const migration13 = readFileSync(new URL('../supabase/migrations/0013_salles_mul
 const migration14 = readFileSync(new URL('../supabase/migrations/0014_sous_tp.sql', import.meta.url), 'utf8');
 const migration15 = readFileSync(new URL('../supabase/migrations/0015_effectifs.sql', import.meta.url), 'utf8');
 const migration20 = readFileSync(new URL('../supabase/migrations/0020_criteres_tp.sql', import.meta.url), 'utf8');
+const migration22 = readFileSync(new URL('../supabase/migrations/0022_notes_tp.sql', import.meta.url), 'utf8');
 const migration21 = readFileSync(new URL('../supabase/migrations/0021_tne_et_bilans.sql', import.meta.url), 'utf8');
 const migration19 = readFileSync(new URL('../supabase/migrations/0019_pannes_pedagogiques.sql', import.meta.url), 'utf8');
 const migration18 = readFileSync(new URL('../supabase/migrations/0018_etats_systemes.sql', import.meta.url), 'utf8');
@@ -98,6 +99,7 @@ beforeAll(async () => {
   await db.exec(migration19);
   await db.exec(migration20);
   await db.exec(migration21);
+  await db.exec(migration22);
   await addUser('admin', 'Alexandre.V@lamache.org');
   await addUser('prof', 'collegue@lamache.org');
   await addUser('prof2', 'autre@lamache.org');
@@ -735,6 +737,30 @@ describe('migration 0010 : plusieurs cours dans une demi-journée', () => {
     expect(await fails(`insert into public.planning_cells (day, group_code, part, seq, bilan, bilan_comps) values ('2026-11-02', '${g.code}', 'M', 1, true, '{C7,C11}')`)).toBeNull();
     expect(await fails(`insert into public.planning_cells (day, group_code, part, seq) values ('2026-11-03', '${g.code}', 'M', 1)`)).toMatch(/check/);
     expect(await fails(`insert into public.planning_cells (day, group_code, part, seq, bilan, bilan_comps) values ('2026-11-04', '${g.code}', 'M', 1, true, '{zz}')`)).toMatch(/check/);
+  });
+
+  it('notes sur un TP : lecture pour tous, modification et suppression par l\u2019auteur ou un gestionnaire (0022)', async () => {
+    await db.exec('reset role');
+    const [tp] = await sql("insert into public.tps (title, level, domain) values ('TP notes', 'Seconde', 'ind') returning id");
+    await as('prof');
+    expect(await fails(`insert into public.tp_notes (tp_id, kind, text) values ('${tp.id}', 'vigilance', 'Vérifier la consignation')`)).toBeNull();
+    expect(await fails(`insert into public.tp_notes (tp_id, kind, text) values ('${tp.id}', 'autre', 'x')`)).toMatch(/check/);
+    expect(await fails(`insert into public.tp_notes (tp_id, kind, text) values ('${tp.id}', 'bien', '   ')`)).toMatch(/check/);
+    const [n] = await sql(`select id, author_id from public.tp_notes where tp_id = '${tp.id}'`);
+    expect(n.author_id).not.toBeNull();
+    expect(await fails(`update public.tp_notes set text = 'Vérifier la consignation avant câblage' where id = '${n.id}'`)).toBeNull();
+    await as('lecteur');
+    expect(await sql(`select id from public.tp_notes where id = '${n.id}'`)).toHaveLength(1);
+    expect(await fails(`insert into public.tp_notes (tp_id, kind, text) values ('${tp.id}', 'bien', 'non')`)).toMatch(/row-level security/);
+    await sql(`delete from public.tp_notes where id = '${n.id}'`);
+    expect(await sql(`select id from public.tp_notes where id = '${n.id}'`)).toHaveLength(1);
+    await as('prof2'); // un autre enseignant ne peut ni modifier ni supprimer la note d'un collègue
+    await sql(`update public.tp_notes set text = 'détournée' where id = '${n.id}'`);
+    await sql(`delete from public.tp_notes where id = '${n.id}'`);
+    await as('admin');
+    expect((await sql(`select text from public.tp_notes where id = '${n.id}'`))[0].text).toBe('Vérifier la consignation avant câblage');
+    await sql(`delete from public.tp_notes where id = '${n.id}'`);
+    expect(await sql(`select id from public.tp_notes where id = '${n.id}'`)).toHaveLength(0);
   });
 
   it('pannes pédagogiques : horodatage et suivi écrits par la base, suppression seulement une fois résolue (0019)', async () => {

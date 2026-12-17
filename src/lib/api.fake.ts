@@ -212,11 +212,11 @@ function reset() {
       { id: uid(), kind: 'ferie', label: 'Armistice', start_date: `${sy.from.slice(0, 4)}-11-11`, end_date: `${sy.from.slice(0, 4)}-11-11` },
     ],
     planning_cells: planning as Tbl,
-    fiches: [], maintenance_plans: [], companies: [], pfmp_periods: [], ideas: [], audit_log: [], invitations: [], faults, fault_events,
+    fiches: [], maintenance_plans: [], companies: [], pfmp_periods: [], ideas: [], audit_log: [], invitations: [], faults, fault_events, tp_notes: [],
     headcounts: [['2PB1.1', 24], ['2PB1.2', 22], ['2PB2', 12]].map(([g, n]) => ({ id: uid(), group_code: g, day: sy.from, kind: 'initial', n, note: null, created_at: now() })) as Tbl,
   };
   if (options.empty) {
-    for (const k of ['faults', 'fault_events', 'rooms', 'systems', 'tps', 'timetable_slots', 'sessions', 'maintenance', 'maintenance_notes', 'purchases', 'students', 'progress', 'tools', 'calendar_periods', 'planning_cells', 'fiches', 'maintenance_plans', 'companies', 'pfmp_periods', 'ideas', 'headcounts', 'invitations']) T[k] = [];
+    for (const k of ['faults', 'fault_events', 'tp_notes', 'rooms', 'systems', 'tps', 'timetable_slots', 'sessions', 'maintenance', 'maintenance_notes', 'purchases', 'students', 'progress', 'tools', 'calendar_periods', 'planning_cells', 'fiches', 'maintenance_plans', 'companies', 'pfmp_periods', 'ideas', 'headcounts', 'invitations']) T[k] = [];
   }
   signedIn = options.as !== 'signedout';
 }
@@ -274,6 +274,7 @@ function defaults(table: string, row: Row): Row {
     case 'maintenance_plans': Object.assign(base, { priority: 'n', checklist: [], active: true }); break;
     case 'pfmp_periods': Object.assign(base, { status: 'planned' }); break;
     case 'faults': Object.assign(base, { description: null, tp_id: null, teacher_id: null, course_day: null, course_group: null, course_part: null, course_seq: null, resolution: null, created_by: me }); break;
+    case 'tp_notes': Object.assign(base, { kind: 'vigilance', group_code: null, note_date: null, author_id: me, updated_at: now() }); break;
     case 'fault_events': Object.assign(base, { text: null, author_id: me, kind: 'note' }); break;
     case 'ideas': Object.assign(base, { category: 'autre', status: 'nouvelle', answer: null, body: null, votes: [], created_by: me }); break;
     case 'maintenance': Object.assign(base, { kind: 'corr', priority: 'n', status: 'open', closed_at: null, photo_url: null, plan_id: null, created_by: me }); break;
@@ -339,6 +340,7 @@ function cascade(table: string, removed: Row[]) {
   if (table === 'tps') nullify('faults', 'tp_id');
   if (table === 'systems') drop('faults', (r) => ids.includes(r.system_id));
   if (table === 'faults') drop('fault_events', (r) => ids.includes(r.fault_id));
+  if (table === 'tps') drop('tp_notes', (r) => ids.includes(r.tp_id));
   if (table === 'rooms') nullify('tps', 'room_id');
   if (table === 'fiches') nullify('fiches', 'sequence_id');
   if (table === 'students') drop('progress', (r) => ids.includes(r.student_id));

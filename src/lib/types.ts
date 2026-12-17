@@ -307,6 +307,19 @@ export interface Fault {
   resolved_at: string | null;
   resolved_by: string | null;
 }
+export type TpNoteKind = 'bien' | 'moins' | 'vigilance';
+/** Note sur un TP : ce qui s'est bien passé, ce qui est à améliorer, point de vigilance */
+export interface TpNote {
+  id: string;
+  tp_id: string;
+  kind: TpNoteKind;
+  text: string;
+  group_code: string | null;
+  note_date: string | null;
+  author_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
 /** Ligne du suivi d'une panne : déclaration, remarque, levée, réouverture */
 export interface FaultEvent {
   id: string;
@@ -372,6 +385,7 @@ export interface AuditEntry {
 export interface DataSet {
   faults: Fault[];
   fault_events: FaultEvent[];
+  tp_notes: TpNote[];
   profiles: Profile[];
   teacher_groups: TeacherGroup[];
   rooms: Room[];

@@ -11,6 +11,7 @@ import { DURATIONS, NO_FILTER, filterTps, isFiltered, sortTps, teacherKey, type 
 import { AddPanel, ConfirmButton, Empty, Field, Options, PageHead, Seg } from '@/components/ui';
 import { DocsEditor, DocsViewer } from '@/components/Docs';
 import { PasteImport } from '@/components/PasteImport';
+import { TpNotes, notesOf } from '@/components/TpNotes';
 import { tpFileToText, tpTemplate } from '@/lib/tpTemplate';
 import { TP_COLUMNS, buildTps, parseTpPaste } from '@/lib/importTp';
 import { asDocs, cleanDocs, dropFiles, orphanPaths, type Doc } from '@/lib/docs';
@@ -18,6 +19,7 @@ import { asDocs, cleanDocs, dropFiles, orphanPaths, type Doc } from '@/lib/docs'
 export default function Catalogue() {
   const { data, systemById, who } = useStore();
   const { canWrite, isAdmin, profile } = useAuth();
+  const [noting, setNoting] = useState<string | null>(null);
   const [minePref, setMinePref] = usePersisted<'oui' | 'non'>('cat-mine', 'oui', ['oui', 'non']);
   const onlyMine = minePref === 'oui' && !!profile;
   const lv = useMyLevels('cat-levels', LEVELS);
@@ -157,13 +159,14 @@ export default function Catalogue() {
         </div>
         {list.length === 0 ? <Empty>{isFiltered(filters) || onlyMine ? `Aucun TP ne correspond à cette recherche.${onlyMine ? ' Décochez « Mes TP uniquement » pour voir ceux des autres enseignants.' : ''}` : 'Aucun TP.'}</Empty> : (
           <div className="scroll"><table className="tbl">
-            <thead><tr>{th('code', 'TP')}{th('level', 'Niveau')}{th('teacher', 'Enseignant')}{th('hours', 'Durée', true)}<th>Systèmes</th>{th('competences', 'Compétences')}<th>Documents</th>{canWrite && <th />}</tr></thead>
+            <thead><tr>{th('code', 'TP')}{th('level', 'Niveau')}{th('teacher', 'Enseignant')}{th('hours', 'Durée', true)}<th>Systèmes</th>{th('competences', 'Compétences')}<th>Documents</th><th>Notes</th>{canWrite && <th />}</tr></thead>
             <tbody>{list.map((t) => (
               <tr key={t.id}>
                 <td><b>{t.code}</b> {t.title}{t.parent_id && <span className="sub">↳ Sous-TP de {data.tps.find((x) => x.id === t.parent_id)?.title ?? '—'}</span>}{data.tps.some((x) => x.parent_id === t.id) && <span className="sub">{data.tps.filter((x) => x.parent_id === t.id).length} sous-TP : {data.tps.filter((x) => x.parent_id === t.id).map((x) => x.code ?? x.title).join(', ')}</span>}{t.objective && <span className="sub">{t.objective}</span>}</td><td>{t.level}{(t.pair_size ?? 1) > 1 && <span className="sub">{t.pair_size === 2 ? 'Binôme' : t.pair_size === 3 ? 'Trinôme' : 'Par 4'}</span>}</td><td>{t.teacher_id ? who(t.teacher_id) : t.teacher_label ?? '—'}</td><td className="num">{t.hours ? `${t.hours} h` : '—'}</td>
                 <td>{t.system_ids.map((id) => systemById.get(id)?.name).filter(Boolean).join(', ') || '—'}</td>
                 <td>{t.competences.length ? t.competences.map((c) => { const cs = sortCriteria((t.criteria ?? []).filter((x) => criterionComp(x) === c)); return <div key={c} title={COMPETENCES[c]}><b>{c}</b>{cs.length > 0 && <span className="muted small"> {cs.map((x) => x.slice(c.length + 1)).join(', ')}</span>}{cs.length > 0 && <ul className="crit-list">{cs.map((x) => <li key={x}><b>{x}</b> {criterionLabel(x)}</li>)}</ul>}{(t.cc ?? []).filter((x) => ccItemsOfC(c).includes(x)).length > 0 && <div className="small" title={(t.cc ?? []).filter((x) => ccItemsOfC(c).includes(x)).map((x) => `${x} : ${CC_LABELS[x]}`).join('\n')}>TNE {(t.cc ?? []).filter((x) => ccItemsOfC(c).includes(x)).join(', ')}</div>}</div>; }) : '—'}</td>
                 <td>{asDocs(t.documents).length ? <button className="btn ghost sm" aria-pressed={viewing === t.id} onClick={() => setViewing(viewing === t.id ? null : t.id)}>{asDocs(t.documents).length} document{asDocs(t.documents).length > 1 ? 's' : ''}</button> : <span className="muted">—</span>}</td>
+                <td>{(() => { const ns = notesOf(data.tp_notes, t.id); const v = ns.filter((n) => n.kind === 'vigilance').length; return <button className="btn ghost sm" aria-pressed={noting === t.id} title={v ? `${v} point${v > 1 ? 's' : ''} de vigilance` : 'Ajouter ou lire les notes de ce TP'} onClick={() => setNoting(noting === t.id ? null : t.id)}>{v > 0 && <span aria-hidden>⚠ </span>}{ns.length ? `${ns.length} note${ns.length > 1 ? 's' : ''}` : canWrite ? 'Noter' : '—'}</button>; })()}</td>
                 {canWrite && <td><div className="row"><button className="btn ghost sm" onClick={() => { edit(t); window.scrollTo(0, 0); }}>Modifier</button>
                   <button className="btn ghost sm" title="Copie le TP (les fichiers déposés ne sont pas copiés, seulement les liens)" onClick={() => void act(() => api.insert('tps', {
                     code: t.code ? `${t.code} (copie)` : null, title: t.title, level: t.level, domain: t.domain, hours: t.hours, system_ids: t.system_ids, tool_ids: t.tool_ids ?? [],
@@ -174,6 +177,7 @@ export default function Catalogue() {
               </tr>))}</tbody>
           </table></div>
         )}
+        {noting && data.tps.find((t) => t.id === noting) && <TpNotes key={noting} tp={data.tps.find((t) => t.id === noting)!} />}
         {viewing && data.tps.find((t) => t.id === viewing) && (
           <div className="stack">
             <h3>Documents du TP {data.tps.find((t) => t.id === viewing)!.code ?? ''} {data.tps.find((t) => t.id === viewing)!.title}</h3>
