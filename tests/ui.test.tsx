@@ -1258,7 +1258,7 @@ describe('accueil personnalisable et notes depuis « Ma semaine »', () => {
   it('masque et réaffiche un bloc, et mémorise le choix', async () => {
     await open('prof', 'accueil');
     expect(await screen.findByRole('region', { name: 'Ma semaine' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Personnaliser l’accueil' }));
+    await openHomeEditor();
     await userEvent.click(screen.getByRole('checkbox', { name: /Ma semaine/ }));
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Ma semaine' })).toBeNull());
     expect(JSON.parse(window.localStorage.getItem('parc:home-layout')!).hidden).toContain('semaine');
@@ -1267,7 +1267,7 @@ describe('accueil personnalisable et notes depuis « Ma semaine »', () => {
   });
   it('un bloc se déplace avec les flèches', async () => {
     await open('prof', 'accueil');
-    await userEvent.click(await screen.findByRole('button', { name: 'Personnaliser l’accueil' }));
+    await openHomeEditor();
     await userEvent.click(screen.getByRole('button', { name: 'Monter Chiffres clés' }));
     const order = JSON.parse(window.localStorage.getItem('parc:home-layout')!).order as string[];
     expect(order.indexOf('kpis')).toBe(order.indexOf('journee') - 1);
@@ -1286,5 +1286,37 @@ describe('accueil personnalisable et notes depuis « Ma semaine »', () => {
     await userEvent.type(within(dlg).getByLabelText('Note'), 'RAS');
     await userEvent.click(within(dlg).getByRole('button', { name: 'Ajouter la note' }));
     await waitFor(() => expect(within(dlg).getByText('RAS')).toBeInTheDocument());
+  });
+});
+
+async function openHomeEditor() {
+  await screen.findByText('Tableau de bord');
+  await userEvent.click(document.querySelector('.user-btn')!);
+  await userEvent.click(await screen.findByRole('menuitem', { name: /Personnaliser l’accueil/ }));
+  await screen.findByRole('region', { name: 'Personnaliser l’accueil' });
+}
+
+describe('fonctions et pictogrammes', () => {
+  it('un gestionnaire masque une fonction et ajoute un pictogramme ; le menu suit', async () => {
+    await open('admin', 'admin');
+    await adminTo('Fonctions et pictogrammes');
+    await userEvent.selectOptions(await screen.findByLabelText('Pictogramme de Maintenance'), '🔧');
+    await waitFor(async () => expect(JSON.parse(await settingsRaw()).icons.maintenance).toBe('🔧'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Afficher Achats' }));
+    await waitFor(async () => expect(JSON.parse(await settingsRaw()).hidden).toContain('achats'));
+    expect((screen.getByRole('checkbox', { name: 'Afficher Accueil' }) as HTMLInputElement).disabled).toBe(true);
+  });
+});
+async function settingsRaw() { return ((await api.select<{ key: string; value: string }>('settings')).find((r) => r.key === 'nav_config')?.value ?? '{}'); }
+
+describe('fonction masquée', () => {
+  it('une fonction masquée disparaît du menu, un pictogramme s’affiche devant sa rubrique', async () => {
+    await openWith('prof', 'accueil', async () => { await api.upsert('settings', [{ key: 'nav_config', value: JSON.stringify({ hidden: ['achats'], icons: { atelier: '🛠️' } }) }], 'key'); });
+    const nav = await screen.findByRole('navigation', { name: 'Sections' });
+    await waitFor(() => expect(nav.textContent).toContain('🛠️'));
+    await userEvent.click(within(nav).getByRole('button', { name: 'Atelier' }));
+    const sub = await screen.findByRole('navigation', { name: 'Pages de la rubrique' });
+    expect(within(sub).queryByRole('button', { name: 'Achats' })).toBeNull();
+    expect(within(sub).getByRole('button', { name: 'Maintenance' })).toBeInTheDocument();
   });
 });

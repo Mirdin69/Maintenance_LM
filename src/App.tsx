@@ -1,5 +1,5 @@
 import ReleaseNotesPopup from '@/components/ReleaseNotesPopup';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/state/auth';
 import { StoreProvider, useStore } from '@/state/store';
@@ -37,19 +37,9 @@ import { PrivacyText } from '@/components/PrivacyText';
 import Synthese from '@/pages/Synthese';
 import { PasswordDialog } from '@/components/PasswordDialog';
 
-type TabId = 'accueil' | 'semainier' | 'systemes' | 'edt' | 'occupation' | 'maintenance' | 'achats' | 'planning' | 'fiches' | 'eleves' | 'pfmp' | 'banque' | 'synthese' | 'catalogue' | 'aide' | 'confidentialite' | 'idees' | 'pannes' | 'admin' | 'systeme';
+import { FAMILIES, type TabId, parseNav, isTabHidden, iconOf } from '@/lib/nav';
 
-/** Rubriques de la barre d'onglets ; chaque rubrique regroupe des pages */
-const FAMILIES: Array<{ id: string; label: string; tabs: Array<[TabId, string]>; admin?: boolean }> = [
-  { id: 'accueil', label: 'Accueil', tabs: [['accueil', 'Accueil']] },
-  { id: 'planifier', label: 'Planifier', tabs: [['semainier', 'Semainier'], ['edt', 'Emploi du temps'], ['occupation', 'Occupation'], ['planning', 'Planning des TP']] },
-  { id: 'pedagogie', label: 'Pédagogie', tabs: [['fiches', 'Fiches'], ['catalogue', 'Catalogue des TP'], ['synthese', 'Synthèse des compétences'], ['pannes', 'Pannes pédagogiques'], ['banque', 'Banque'], ['eleves', 'Suivi des élèves'], ['pfmp', 'PFMP']] },
-  { id: 'atelier', label: 'Atelier', tabs: [['maintenance', 'Maintenance'], ['achats', 'Achats']] },
-  { id: 'aide', label: 'Aide', tabs: [['aide', 'Aide et à propos'], ['idees', 'Idées d’amélioration'], ['confidentialite', 'Confidentialité']] },
-  { id: 'admin', label: 'Administration', tabs: [['admin', 'Administration']], admin: true },
-];
 const TABS: Array<[TabId, string]> = FAMILIES.flatMap((f) => f.tabs);
-const familyOf = (t: TabId) => FAMILIES.find((f) => f.tabs.some(([id]) => id === t));
 const lastIn = (famId: string, fallback: TabId): TabId => {
   try { const v = window.localStorage.getItem(`parc:fam-${famId}`); if (v && TABS.some(([id]) => id === v)) return v as TabId; } catch { /* ignoré */ }
   return fallback;
@@ -280,7 +270,7 @@ function PrintHead() {
 }
 
 /** Compte : nom, rôle, changement du nom affiché et déconnexion, regroupés dans un menu */
-function UserMenu({ onPassword, onIdea }: { onPassword: () => void; onIdea: () => void }) {
+function UserMenu({ onPassword, onIdea, onHome }: { onPassword: () => void; onIdea: () => void; onHome: () => void }) {
   const { realProfile, viewingAs, viewAs, signOut, refreshProfile } = useAuth();
   const { data } = useStore();
   const [open, setOpen] = useState(false);
@@ -326,6 +316,7 @@ function UserMenu({ onPassword, onIdea }: { onPassword: () => void; onIdea: () =
               </select>
             </label>
           )}
+          <button type="button" role="menuitem" className="menu-item" onClick={() => { setOpen(false); onHome(); }}><span aria-hidden="true">⚙ </span>Personnaliser l’accueil</button>
           <button type="button" role="menuitem" className="menu-item" onClick={() => { setOpen(false); onIdea(); }}>Proposer une idée</button>
           <button type="button" role="menuitem" className="menu-item" onClick={() => { setOpen(false); onPassword(); }}>Mot de passe</button>
           <button type="button" role="menuitem" className="menu-item" onClick={() => void signOut()}>Se déconnecter</button>
@@ -361,9 +352,11 @@ function Shell() {
     setTab(t as TabId);
     window.scrollTo(0, 0);
   };
-  const current: TabId = tab === 'admin' && !isAdmin ? 'accueil' : tab;
-  const families = FAMILIES.filter((f) => !f.admin || isAdmin);
-  const fam = familyOf(current);
+  const current: TabId = (tab === 'admin' && !isAdmin) || isTabHidden(parseNav(settings.nav_config), tab) ? 'accueil' : tab;
+  const nav = useMemo(() => parseNav(settings.nav_config), [settings.nav_config]);
+  const visibleTabs = (f: (typeof FAMILIES)[number]) => f.tabs.filter(([id]) => !isTabHidden(nav, id));
+  const families = FAMILIES.filter((f) => (!f.admin || isAdmin) && !isTabHidden(nav, f.id) && visibleTabs(f).length > 0).map((f) => ({ ...f, tabs: visibleTabs(f) }));
+  const fam = families.find((f) => f.tabs.some(([id]) => id === current));
   useEffect(() => {
     if (!fam) return;
     try { window.localStorage.setItem(`parc:fam-${fam.id}`, current); } catch { /* ignoré */ }
@@ -383,20 +376,20 @@ function Shell() {
             {!loading && canWrite && <button className="btn sm fault-btn" onClick={() => setFault(true)}><span aria-hidden="true">⚠</span> Signaler une panne</button>}
             {!loading && <Notifications go={go} />}
             <span className={'save-ind ' + saveState} aria-live="polite">{saveState === 'saving' ? 'Enregistrement…' : saveState === 'saved' ? '✓ Enregistré' : saveState === 'failed' ? '⚠ Échec de l’enregistrement' : ''}</span>
-            <UserMenu onPassword={() => setPwd(true)} onIdea={() => go('idees')} />
+            <UserMenu onPassword={() => setPwd(true)} onIdea={() => go('idees')} onHome={() => { try { window.sessionStorage.setItem('parc:home-edit', '1'); } catch { /* ignoré */ } window.dispatchEvent(new Event('parc:home-edit')); go('accueil'); }} />
           </div>
         </div>
         <nav className="nav" aria-label="Sections">
           {families.map((f) => (
             <button key={f.id} aria-current={f === fam ? 'page' : undefined} onClick={() => go(f.tabs.length === 1 ? f.tabs[0][0] : lastIn(f.id, f.tabs[0][0]))}>
-              {f.label}
+              {iconOf(nav, f.id) && <span aria-hidden="true">{iconOf(nav, f.id)} </span>}{f.label}
             </button>
           ))}
         </nav>
         {fam && fam.tabs.length > 1 && (
           <div className="subnav"><div className="subnav-in" role="navigation" aria-label="Pages de la rubrique">
             {fam.tabs.map(([id, label]) => (
-              <button key={id} aria-current={id === current ? 'page' : undefined} aria-disabled={off(id) || undefined} className={off(id) ? 'off' : undefined} title={off(id) ? STUDENTS_OFF_TIP : undefined} onClick={() => go(id)}>{label}</button>
+              <button key={id} aria-current={id === current ? 'page' : undefined} aria-disabled={off(id) || undefined} className={off(id) ? 'off' : undefined} title={off(id) ? STUDENTS_OFF_TIP : undefined} onClick={() => go(id)}>{iconOf(nav, id) && <span aria-hidden="true">{iconOf(nav, id)} </span>}{label}</button>
             ))}
           </div></div>
         )}

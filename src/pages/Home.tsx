@@ -1,5 +1,5 @@
 import { FaultButton } from '@/components/ReportFault';
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { usePersisted } from '@/hooks/usePersisted';
 import { HomeLayout, moveBlock, parseLayout, serializeLayout, toggleBlock } from '@/lib/homeLayout';
 import { TpNotesDialog } from '@/components/TpNotes';
@@ -221,7 +221,12 @@ export default function Home({ go }: { go: (tab: string) => void }) {
   const [rawLayout, setRawLayout] = usePersisted<string>('home-layout', '{}');
   const layout = parseLayout(rawLayout, ids);
   const setLayout = (l: HomeLayout) => setRawLayout(serializeLayout(l));
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(() => { try { const v = window.sessionStorage.getItem('parc:home-edit') === '1'; window.sessionStorage.removeItem('parc:home-edit'); return v; } catch { return false; } });
+  useEffect(() => {
+    const on = () => { try { window.sessionStorage.removeItem('parc:home-edit'); } catch { /* ignoré */ } setEditing(true); };
+    window.addEventListener('parc:home-edit', on);
+    return () => window.removeEventListener('parc:home-edit', on);
+  }, []);
   const [noting, setNoting] = useState<string | null>(null);
   const shown = layout.order.map((id) => blocks.find((b) => b.id === id)!).filter((b) => !layout.hidden.includes(b.id));
   const rendered: ReactNode[] = [];
@@ -236,11 +241,9 @@ export default function Home({ go }: { go: (tab: string) => void }) {
   return (
     <>
       <PageHead tab="accueil" title="Tableau de bord" />
-      <div className="row no-print" style={{ justifyContent: 'flex-end' }}>
-        <button type="button" className="btn ghost sm" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Terminer' : 'Personnaliser l’accueil'}</button>
-      </div>
       {editing && (
         <section className="panel stack no-print" aria-label="Personnaliser l’accueil">
+          <div className="row between"><h2><span aria-hidden="true">⚙ </span>Personnaliser l’accueil</h2><button type="button" className="btn sm" onClick={() => setEditing(false)}>Terminer</button></div>
           <p className="muted small">Choisissez les blocs affichés et leur ordre. Ce choix est propre à vous et mémorisé dans ce navigateur.</p>
           {layout.order.map((id, i) => { const b = blocks.find((x) => x.id === id)!; return (
             <div key={id} className="row between">

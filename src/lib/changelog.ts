@@ -3,7 +3,8 @@ export interface Release { date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
   { date: '2026-12-18', title: 'Accueil personnalisable', items: [
-    'Accueil : afficher, masquer et réordonner les blocs (Personnaliser l’accueil).',
+    'Menu du compte > ⚙ Personnaliser l’accueil : afficher, masquer et réordonner les blocs.',
+    'Administration > Fonctions et pictogrammes : masquer des fonctions pour tous et choisir un pictogramme par fonction.',
     'Ma semaine : bouton Noter pour ajouter une note sur le TP en fenêtre.',
   ] },
   { date: '2026-12-17', title: 'Notes sur les TP', items: [

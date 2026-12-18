@@ -417,3 +417,16 @@ describe('disposition de l’accueil', () => {
     expect(parseLayout(saved, ['a', 'b', 'c', 'd', 'e'])).toEqual({ order: ['c', 'd', 'e', 'a', 'b'], hidden: ['b'] });
   });
 });
+
+describe('affichage des fonctions', () => {
+  it('lit le réglage : fonctions masquées, pictogrammes, éléments toujours affichés et inconnus écartés', async () => {
+    const { parseNav, isTabHidden, iconOf } = await import('@/lib/nav');
+    const n = parseNav(JSON.stringify({ hidden: ['achats', 'accueil', 'admin', 'inconnu'], icons: { maintenance: '🔧', zzz: 'x', achats: '' } }));
+    expect(n.hidden).toEqual(['achats']);
+    expect(isTabHidden(n, 'achats')).toBe(true);
+    expect(isTabHidden(n, 'accueil')).toBe(false);
+    expect(iconOf(n, 'maintenance')).toBe('🔧');
+    expect(iconOf(n, 'zzz')).toBe('');
+    expect(parseNav('n’importe quoi')).toEqual({ hidden: [], icons: {} });
+  });
+});
