@@ -2,6 +2,10 @@
 export interface Release { date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { date: '2026-12-18', title: 'Accueil personnalisable', items: [
+    'Accueil : afficher, masquer et réordonner les blocs (Personnaliser l’accueil).',
+    'Ma semaine : bouton Noter pour ajouter une note sur le TP en fenêtre.',
+  ] },
   { date: '2026-12-17', title: 'Notes sur les TP', items: [
     'Catalogue des TP > Notes : ce qui s’est bien passé, ce qui est à améliorer, points de vigilance, avec groupe et séance facultatifs.',
     'Fichier type Excel pour lister et ajouter des TP.',

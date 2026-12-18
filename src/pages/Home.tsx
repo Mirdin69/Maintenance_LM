@@ -1,5 +1,8 @@
 import { FaultButton } from '@/components/ReportFault';
-import { useMemo } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { usePersisted } from '@/hooks/usePersisted';
+import { HomeLayout, moveBlock, parseLayout, serializeLayout, toggleBlock } from '@/lib/homeLayout';
+import { TpNotesDialog } from '@/components/TpNotes';
 import { useStore } from '@/state/store';
 import { useAuth } from '@/state/auth';
 import { useNotes } from '@/components/Notifications';
@@ -49,9 +52,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
   const busyToday = new Set(todayOccs.map((o) => o.roomId).filter(Boolean)).size;
   const recent = data.purchases.filter((p) => ['req', 'ok', 'ord'].includes(p.status)).slice(0, 6);
 
-  return (
-    <>
-      <PageHead tab="accueil" title="Tableau de bord" />
+  const blocks: Array<{ id: string; label: string; show: boolean; cols: boolean; node: ReactNode }> = [
+    { id: 'competences', label: 'Compétences à évaluer', show: true, cols: false, node: (
       <section className="panel" aria-label="Évaluation des compétences">
         <div className="row between"><h2>Compétences à évaluer</h2><button className="btn ghost sm" onClick={() => go('synthese')}>Voir la synthèse</button></div>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
@@ -66,7 +68,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
         </div>
         <p className="muted small">Rouge : des compétences sous l’objectif. Orange : objectifs tout juste atteints. Vert : objectifs dépassés. Gris : aucun objectif fixé (Administration, Objectifs d’évaluation).</p>
       </section>
-      {isAdmin && (
+    ) },
+    { id: 'traiter', label: 'À traiter (gestionnaire)', show: isAdmin, cols: false, node: (
         <section className="panel" aria-label="À traiter">
           <h2>À traiter</h2>
           {notes.length ? (
@@ -75,8 +78,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
             ))}</div>
           ) : <p className="muted">Rien en attente.</p>}
         </section>
-      )}
-      {canWrite && (
+    ) },
+    { id: 'semaine', label: 'Ma semaine', show: canWrite, cols: false, node: (
         <section className="panel" aria-label="Ma semaine">
           <h2>Ma semaine</h2>
           {myWeek.length ? (
@@ -84,6 +87,7 @@ export default function Home({ go }: { go: (tab: string) => void }) {
               {myWeek.map((c) => { const tp = tpById.get(c.tp_id!)!; return (
                 <div key={`${c.day}${c.group_code}${c.part}${c.seq}`} className="row between">
                   <span><b>{fmtShort(c.day)}</b>{c.part && c.part !== 'J' ? ` ${c.part === 'M' ? 'matin' : 'après-midi'}` : ''} · {c.group_code} · {tp.code ?? tp.title}<span className="muted small"> {tp.title}</span>{c.bilan && <span className="chip idle"> + bilan</span>}</span>
+                  <button type="button" className="btn ghost sm" onClick={() => setNoting(tp.id)} title="Noter ce qui s’est bien passé ou les points de vigilance">Noter</button>
                 </div>); })}
             </div>
           ) : <p className="muted">Aucun de vos cours cette semaine.</p>}
@@ -91,8 +95,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
             <p className="small"><span className="chip warn">⚠ Systèmes non disponibles dans vos TP</span> {myWeekProblems.map((s) => `${s!.name} (${SYSTEM_STATES[s!.state as keyof typeof SYSTEM_STATES]?.label ?? s!.state})`).join(', ')}</p>
           )}
         </section>
-      )}
-      {canWrite && (
+    ) },
+    { id: 'journee', label: 'Ma journée', show: canWrite, cols: false, node: (
         <section className="panel" aria-label="Ma journée">
           <h2>Ma journée</h2>
           {mineToday.length ? (
@@ -119,7 +123,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
             </p>
           )}
         </section>
-      )}
+    ) },
+    { id: 'kpis', label: 'Chiffres clés', show: true, cols: false, node: (
       <div className="kpis">
         <Kpi onClick={() => go('systemes')} n={data.systems.length} label="systèmes" sub={down.length ? `${down.length} indisponible${down.length > 1 ? 's' : ''}` : 'tous en service'} alert={down.length > 0} />
         <Kpi onClick={() => go('occupation')} n={busyToday} label="salles occupées aujourd’hui" sub={`sur ${activeRooms.length} salle${activeRooms.length > 1 ? 's' : ''}`} />
@@ -127,7 +132,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
         <Kpi onClick={() => go('achats')} n={toValidate.length} label="achats à valider" sub={toValidate.length ? `${eur(toValidateTotal)} estimés` : 'rien en attente'} />
         <Kpi onClick={() => go('planning')} n={week.length} label="séances cette semaine" sub={`semaine du ${fmtShort(weekFrom)}`} />
       </div>
-      <div className="cols">
+    ) },
+    { id: 'aujourdhui', label: 'Aujourd’hui (salles)', show: true, cols: true, node: (
         <section className="panel">
           <h2>Aujourd’hui</h2>
           {todayOccs.length ? (
@@ -146,6 +152,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
             <Empty>Aucune séance aujourd’hui.</Empty>
           )}
         </section>
+    ) },
+    { id: 'interventions', label: 'Interventions à traiter', show: true, cols: true, node: (
         <section className="panel">
           <h2>Interventions à traiter</h2>
           {openM.length ? (
@@ -167,6 +175,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
             <Empty>Aucune intervention ouverte.</Empty>
           )}
         </section>
+    ) },
+    { id: 'achats', label: 'Demandes d’achat en cours', show: true, cols: true, node: (
         <section className="panel">
           <h2>Demandes d’achat en cours</h2>
           {recent.length ? (
@@ -185,6 +195,8 @@ export default function Home({ go }: { go: (tab: string) => void }) {
             <Empty>Aucune demande en cours.</Empty>
           )}
         </section>
+    ) },
+    { id: 'systemes', label: 'Systèmes indisponibles', show: true, cols: true, node: (
         <section className="panel">
           <h2>Systèmes indisponibles</h2>
           {down.length ? (
@@ -203,7 +215,48 @@ export default function Home({ go }: { go: (tab: string) => void }) {
             <Empty>Tous les systèmes sont en service.</Empty>
           )}
         </section>
+    ) },
+  ];
+  const ids = blocks.filter((b) => b.show).map((b) => b.id);
+  const [rawLayout, setRawLayout] = usePersisted<string>('home-layout', '{}');
+  const layout = parseLayout(rawLayout, ids);
+  const setLayout = (l: HomeLayout) => setRawLayout(serializeLayout(l));
+  const [editing, setEditing] = useState(false);
+  const [noting, setNoting] = useState<string | null>(null);
+  const shown = layout.order.map((id) => blocks.find((b) => b.id === id)!).filter((b) => !layout.hidden.includes(b.id));
+  const rendered: ReactNode[] = [];
+  for (let i = 0; i < shown.length; i++) {
+    if (!shown[i].cols) { rendered.push(<Fragment key={shown[i].id}>{shown[i].node}</Fragment>); continue; }
+    const group: typeof shown = [];
+    while (i < shown.length && shown[i].cols) group.push(shown[i++]);
+    i--;
+    rendered.push(<div key={`cols-${group[0].id}`} className="cols">{group.map((b) => <Fragment key={b.id}>{b.node}</Fragment>)}</div>);
+  }
+
+  return (
+    <>
+      <PageHead tab="accueil" title="Tableau de bord" />
+      <div className="row no-print" style={{ justifyContent: 'flex-end' }}>
+        <button type="button" className="btn ghost sm" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? 'Terminer' : 'Personnaliser l’accueil'}</button>
       </div>
+      {editing && (
+        <section className="panel stack no-print" aria-label="Personnaliser l’accueil">
+          <p className="muted small">Choisissez les blocs affichés et leur ordre. Ce choix est propre à vous et mémorisé dans ce navigateur.</p>
+          {layout.order.map((id, i) => { const b = blocks.find((x) => x.id === id)!; return (
+            <div key={id} className="row between">
+              <label className="row"><input type="checkbox" checked={!layout.hidden.includes(id)} onChange={() => setLayout(toggleBlock(layout, id))} /> {b.label}</label>
+              <span className="row">
+                <button type="button" className="btn ghost sm" aria-label={`Monter ${b.label}`} disabled={i === 0} onClick={() => setLayout(moveBlock(layout, id, -1))}>↑</button>
+                <button type="button" className="btn ghost sm" aria-label={`Descendre ${b.label}`} disabled={i === layout.order.length - 1} onClick={() => setLayout(moveBlock(layout, id, 1))}>↓</button>
+              </span>
+            </div>
+          ); })}
+          <div className="actions"><button type="button" className="btn ghost sm" onClick={() => setRawLayout('{}')}>Rétablir la disposition par défaut</button></div>
+        </section>
+      )}
+      {rendered}
+      {rendered.length === 0 && !editing && <Empty>Tous les blocs sont masqués. Utilisez « Personnaliser l’accueil » pour les réafficher.</Empty>}
+      {noting && tpById.get(noting) && <TpNotesDialog tp={tpById.get(noting)!} onClose={() => setNoting(null)} />}
     </>
   );
 }

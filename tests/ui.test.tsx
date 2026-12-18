@@ -1253,3 +1253,38 @@ describe('notes sur un TP', () => {
     expect(screen.queryByRole('button', { name: /^Noter$/ })).toBeNull();
   });
 });
+
+describe('accueil personnalisable et notes depuis « Ma semaine »', () => {
+  it('masque et réaffiche un bloc, et mémorise le choix', async () => {
+    await open('prof', 'accueil');
+    expect(await screen.findByRole('region', { name: 'Ma semaine' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Personnaliser l’accueil' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Ma semaine/ }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Ma semaine' })).toBeNull());
+    expect(JSON.parse(window.localStorage.getItem('parc:home-layout')!).hidden).toContain('semaine');
+    await userEvent.click(screen.getByRole('button', { name: 'Rétablir la disposition par défaut' }));
+    expect(await screen.findByRole('region', { name: 'Ma semaine' })).toBeInTheDocument();
+  });
+  it('un bloc se déplace avec les flèches', async () => {
+    await open('prof', 'accueil');
+    await userEvent.click(await screen.findByRole('button', { name: 'Personnaliser l’accueil' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Monter Chiffres clés' }));
+    const order = JSON.parse(window.localStorage.getItem('parc:home-layout')!).order as string[];
+    expect(order.indexOf('kpis')).toBe(order.indexOf('journee') - 1);
+  });
+  it('« Noter » ouvre les notes du TP dans une fenêtre', async () => {
+    await openWith('prof', 'accueil', async () => {
+      const me = (await api.select<{ id: string; email: string }>('profiles')).find((p) => p.email === 'collegue@lamache.org') ?? (await api.select<{ id: string; role: string }>('profiles')).find((p) => p.role === 'prof')!;
+      const [tp] = await api.insert<{ id: string }>('tps', { title: 'TP du jour', level: 'Seconde', teacher_id: me.id });
+      await api.insert('planning_cells', { day: new Date().toISOString().slice(0, 10), group_code: '2PB1.1', part: 'M', seq: 1, tp_id: tp.id, teacher_ids: [me.id], teacher_labels: [] });
+    });
+    const region = await screen.findByRole('region', { name: 'Ma semaine' });
+    const btns = within(region).queryAllByRole('button', { name: 'Noter' });
+    expect(btns.length).toBeGreaterThan(0);
+    await userEvent.click(btns[0]);
+    const dlg = await screen.findByRole('dialog', { name: /Notes du TP/ });
+    await userEvent.type(within(dlg).getByLabelText('Note'), 'RAS');
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Ajouter la note' }));
+    await waitFor(() => expect(within(dlg).getByText('RAS')).toBeInTheDocument());
+  });
+});

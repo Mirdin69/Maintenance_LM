@@ -398,3 +398,22 @@ describe('notes de mise à jour', () => {
     expect(noteBlocks('Intro\n- un\n- deux\n\nFin')).toEqual([{ kind: 'p', text: 'Intro' }, { kind: 'ul', items: ['un', 'deux'] }, { kind: 'p', text: 'Fin' }]);
   });
 });
+
+describe('disposition de l’accueil', () => {
+  it('ordre par défaut, blocs masqués, nouveaux blocs insérés, blocs inconnus écartés', async () => {
+    const { parseLayout, moveBlock, toggleBlock, serializeLayout } = await import('@/lib/homeLayout');
+    const ids = ['a', 'b', 'c', 'd'];
+    expect(parseLayout('{}', ids)).toEqual({ order: ids, hidden: [] });
+    expect(parseLayout('pas du json', ids)).toEqual({ order: ids, hidden: [] });
+    let l = parseLayout('{}', ids);
+    l = moveBlock(l, 'c', -1);
+    expect(l.order).toEqual(['a', 'c', 'b', 'd']);
+    expect(moveBlock(l, 'a', -1)).toBe(l);
+    l = toggleBlock(l, 'b');
+    expect(l.hidden).toEqual(['b']);
+    expect(toggleBlock(l, 'b').hidden).toEqual([]);
+    // blocs ajoutés plus tard (d, e) : placés après celui qui les précède par défaut ; bloc disparu (z) écarté
+    const saved = serializeLayout({ order: ['c', 'z', 'a', 'b'], hidden: ['z', 'b'] });
+    expect(parseLayout(saved, ['a', 'b', 'c', 'd', 'e'])).toEqual({ order: ['c', 'd', 'e', 'a', 'b'], hidden: ['b'] });
+  });
+});

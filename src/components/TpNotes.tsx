@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
 import { useAct, useStore } from '@/state/store';
 import { useAuth } from '@/state/auth';
@@ -94,6 +94,23 @@ export function TpNotes({ tp }: { tp: Tp }) {
           })}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Notes d'un TP dans une fenêtre (accueil, semainier…) */
+export function TpNotesDialog({ tp, onClose }: { tp: Tp; onClose: () => void }) {
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [onClose]);
+  return (
+    <div className="modal-back no-print" onClick={onClose}>
+      <div className="modal panel" role="dialog" aria-modal="true" aria-label={`Notes du TP ${tp.title}`} onClick={(e) => e.stopPropagation()}>
+        <TpNotes tp={tp} />
+        <div className="actions"><button type="button" className="btn" onClick={onClose}>Fermer</button></div>
+      </div>
     </div>
   );
 }
