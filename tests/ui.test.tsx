@@ -1311,12 +1311,12 @@ async function settingsRaw() { return ((await api.select<{ key: string; value: s
 
 describe('fonction masquée', () => {
   it('une fonction masquée disparaît du menu, un pictogramme s’affiche devant sa rubrique', async () => {
-    await openWith('admin', 'accueil', async () => { await api.upsert('settings', [{ key: 'nav_config', value: JSON.stringify({ hidden: ['achats'], icons: { atelier: '🛠️' } }) }], 'key'); });
+    await openWith('admin', 'accueil', async () => { await api.upsert('settings', [{ key: 'nav_config', value: JSON.stringify({ hidden: ['occupation'], icons: { planifier: '🛠️' } }) }], 'key'); });
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
     await waitFor(() => expect(nav.textContent).toContain('🛠️'));
-    await userEvent.click(within(nav).getByRole('button', { name: 'Atelier' }));
+    await userEvent.click(within(nav).getByRole('button', { name: 'Planifier' }));
     const sub = await screen.findByRole('navigation', { name: 'Pages de la rubrique' });
-    expect(within(sub).queryByRole('button', { name: 'Achats' })).toBeNull();
-    expect(within(sub).getByRole('button', { name: 'Maintenance' })).toBeInTheDocument();
+    expect(within(sub).queryByRole('button', { name: 'Occupation' })).toBeNull();
+    expect(within(sub).getByRole('button', { name: 'Semainier' })).toBeInTheDocument();
   });
 });
