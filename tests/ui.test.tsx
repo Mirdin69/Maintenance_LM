@@ -1311,7 +1311,7 @@ async function settingsRaw() { return ((await api.select<{ key: string; value: s
 
 describe('fonction masquée', () => {
   it('une fonction masquée disparaît du menu, un pictogramme s’affiche devant sa rubrique', async () => {
-    await openWith('prof', 'accueil', async () => { await api.upsert('settings', [{ key: 'nav_config', value: JSON.stringify({ hidden: ['achats'], icons: { atelier: '🛠️' } }) }], 'key'); });
+    await openWith('admin', 'accueil', async () => { await api.upsert('settings', [{ key: 'nav_config', value: JSON.stringify({ hidden: ['achats'], icons: { atelier: '🛠️' } }) }], 'key'); });
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
     await waitFor(() => expect(nav.textContent).toContain('🛠️'));
     await userEvent.click(within(nav).getByRole('button', { name: 'Atelier' }));
