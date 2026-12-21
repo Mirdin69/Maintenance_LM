@@ -204,7 +204,7 @@ function reset() {
       { id: uid(), name: 'Tournevis isolés 1000 V (jeu)', ref: null, category: 'Outillage à main', qty: 10, room_id: rooms[0].id, state: 'usage', image_url: null, notes: null, created_at: now() },
     ],
     settings: [
-      { key: 'site_title', value: 'Parc MELEC' }, { key: 'site_logo_url', value: '' }, { key: 'school_logo_url', value: '' },
+      { key: 'site_title', value: 'Parc MELEC' }, { key: 'site_logo_url', value: '' }, { key: 'school_logo_url', value: '' }, { key: 'site_favicon_url', value: '' },
       { key: 'year_start', value: sy.from }, { key: 'year_end', value: sy.to }, { key: 'shown_days', value: '1,2,3,4' }, ...(options.studentsOn ? [{ key: 'students_enabled', value: '1' }] : []),
     ],
     calendar_periods: [
@@ -414,7 +414,7 @@ export const api: Api = {
   async select<T>(table: string, q: Query = {}) {
     const p = currentProfile();
     if (table === 'settings' && !(p && p.active))
-      return (T.settings ?? []).filter((r) => ['site_title', 'site_logo_url', 'school_logo_url'].includes(String(r.key))) as T[];
+      return (T.settings ?? []).filter((r) => ['site_title', 'site_logo_url', 'school_logo_url', 'site_favicon_url'].includes(String(r.key))) as T[];
     if (table !== 'profiles' && !(p && p.active)) return [] as T[];
     if (table === 'audit_log' && p?.role !== 'admin') return [] as T[];
     let rows = (T[table] ?? []).filter((r) => !q.eq || matches(r, q.eq));

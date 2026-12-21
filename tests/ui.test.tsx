@@ -1320,3 +1320,11 @@ describe('fonction masquée', () => {
     expect(within(sub).getByRole('button', { name: 'Semainier' })).toBeInTheDocument();
   });
 });
+
+describe('titre et icône de l’onglet', () => {
+  it('le titre du site et l’icône choisis s’appliquent à l’onglet du navigateur', async () => {
+    await openWith('admin', 'accueil', async () => { await api.upsert('settings', [{ key: 'site_title', value: 'Atelier MELEC' }, { key: 'site_favicon_url', value: 'https://exemple.fr/icone.png' }], 'key'); });
+    await waitFor(() => expect(document.title).toBe('Atelier MELEC'));
+    await waitFor(() => expect(document.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.href).toBe('https://exemple.fr/icone.png'));
+  });
+});

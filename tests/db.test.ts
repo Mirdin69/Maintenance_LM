@@ -18,6 +18,7 @@ const migration14 = readFileSync(new URL('../supabase/migrations/0014_sous_tp.sq
 const migration15 = readFileSync(new URL('../supabase/migrations/0015_effectifs.sql', import.meta.url), 'utf8');
 const migration20 = readFileSync(new URL('../supabase/migrations/0020_criteres_tp.sql', import.meta.url), 'utf8');
 const migration22 = readFileSync(new URL('../supabase/migrations/0022_notes_tp.sql', import.meta.url), 'utf8');
+const migration23 = readFileSync(new URL('../supabase/migrations/0023_icone_onglet.sql', import.meta.url), 'utf8');
 const migration21 = readFileSync(new URL('../supabase/migrations/0021_tne_et_bilans.sql', import.meta.url), 'utf8');
 const migration19 = readFileSync(new URL('../supabase/migrations/0019_pannes_pedagogiques.sql', import.meta.url), 'utf8');
 const migration18 = readFileSync(new URL('../supabase/migrations/0018_etats_systemes.sql', import.meta.url), 'utf8');
@@ -100,6 +101,7 @@ beforeAll(async () => {
   await db.exec(migration20);
   await db.exec(migration21);
   await db.exec(migration22);
+  await db.exec(migration23);
   await addUser('admin', 'Alexandre.V@lamache.org');
   await addUser('prof', 'collegue@lamache.org');
   await addUser('prof2', 'autre@lamache.org');
@@ -151,6 +153,17 @@ describe('sécurité par ligne', () => {
   it('un visiteur anonyme ne lit rien', async () => {
     await as(null);
     expect(await fails('select * from public.rooms')).toContain('permission denied');
+  });
+
+  it('icône de l’onglet : lisible avant connexion, les autres réglages non (0023)', async () => {
+    await as('admin');
+    await sql("insert into public.settings (key, value) values ('site_favicon_url', 'https://exemple.fr/i.png') on conflict (key) do update set value = excluded.value");
+    await sql("insert into public.settings (key, value) values ('secret_reglage', 'x') on conflict (key) do nothing");
+    await as(null);
+    const keys = (await sql('select key from public.settings')).map((r: { key: string }) => r.key);
+    expect(keys).toContain('site_favicon_url');
+    expect(keys).toContain('site_title');
+    expect(keys).not.toContain('secret_reglage');
   });
 
   it('un enseignant lit tout mais ne crée pas de salle', async () => {
@@ -359,14 +372,14 @@ describe('migration 0002 : réglages, outils, semainier, fiches', () => {
   it('les logos sont lisibles sans connexion, pas le reste', async () => {
     await as(null);
     const rows = await sql('select key from public.settings order by key');
-    expect(rows.map((r) => r.key)).toEqual(['school_logo_url', 'site_logo_url', 'site_title']);
+    expect(rows.map((r) => r.key)).toEqual(['school_logo_url', 'site_favicon_url', 'site_logo_url', 'site_title']);
     expect(await fails("update public.settings set value = 'x' where key = 'site_title'")).toMatch(/permission denied/);
     await as('admin');
     expect((await sql("select value from public.settings where key = 'site_title'"))[0].value).toBe('Parc MELEC');
   });
   it('seul le gestionnaire modifie les réglages, outils et le calendrier', async () => {
     await as('prof');
-    expect(await sql('select key from public.settings')).toHaveLength(6);
+    expect(await sql('select key from public.settings')).toHaveLength(8);
     await db.query("update public.settings set value = 'piraté' where key = 'site_title'");
     await as('admin');
     expect((await sql("select value from public.settings where key = 'site_title'"))[0].value).toBe('Parc MELEC');
