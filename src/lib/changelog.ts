@@ -4,6 +4,7 @@ export interface Release { date: string; title: string; items: string[] }
 export const CHANGELOG: Release[] = [
   { date: '2026-12-22', title: 'PFMP en parcours Y', items: [
     'Administration > PFMP : option Parcours Y en Terminale, des cours restent possibles sur la plage.',
+    'Notes de mise à jour : éditeur de texte complet et images en 3 tailles (petit, moyen, grand) avec réduction automatique.',
   ] },
   { date: '2026-12-21', title: 'Titre et icône de l’onglet', items: [
     'Administration > Apparence : le titre du site et une icône s’affichent dans l’onglet du navigateur.',

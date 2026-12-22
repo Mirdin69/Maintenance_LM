@@ -624,3 +624,16 @@ select.pc-room { width: 100%; margin-top: 2px; font-size: 0.72rem; padding: 1px 
 
 /* PFMP en parcours Y : des cours restent possibles */
 .pfmp-y { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(120,120,120,.12) 8px 16px); }
+
+/* Éditeur de texte riche et notes de mise à jour */
+.rich-area { min-height: 160px; max-height: 360px; overflow: auto; padding: .6rem .8rem; }
+.rich-bar { gap: .25rem; margin-bottom: .35rem; }
+.rich-bar .b { font-weight: 700; } .rich-bar .i { font-style: italic; } .rich-bar .u { text-decoration: underline; }
+.rich-img { margin-bottom: .35rem; }
+.note-html img { display: block; margin: .5rem 0; max-width: 100%; height: auto; border-radius: 6px; }
+.note-html img[data-size="s"] { width: 160px; }
+.note-html img[data-size="m"] { width: 360px; }
+.note-html img[data-size="l"] { width: 100%; }
+.rich-area img { cursor: pointer; }
+.note-html blockquote { margin: .5rem 0; padding: .2rem .8rem; border-left: 4px solid #cbd5e1; color: #475569; }
+.note-html h2 { font-size: 1.25rem; } .note-html h3 { font-size: 1.05rem; }

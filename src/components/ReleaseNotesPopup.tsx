@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '@/state/store';
 import { useAuth } from '@/state/auth';
 import { iso } from '@/lib/dates';
-import { noteBlocks, noteKey, parseNotes, visibleNotes, type ReleaseNote } from '@/lib/releaseNotes';
+import { noteHtml } from '@/lib/richText';
+import { noteKey, parseNotes, visibleNotes, type ReleaseNote } from '@/lib/releaseNotes';
 
 const read = (k: string) => { try { return window.localStorage.getItem(`parc:${k}`) === '1'; } catch { return false; } };
 const write = (k: string) => { try { window.localStorage.setItem(`parc:${k}`, '1'); } catch { /* stockage indisponible : la note reviendra */ } };
@@ -19,7 +20,7 @@ export function NoteBody({ note, onClose, count }: { note: ReleaseNote; onClose:
       <div className="modal panel" role="dialog" aria-modal="true" aria-label={`Mise à jour : ${note.title}`} onClick={(e) => e.stopPropagation()}>
         <p className="muted small">Mise à jour du site{count ? ` · ${count}` : ''}</p>
         <h2>{note.title}</h2>
-        {noteBlocks(note.body).map((b, i) => (b.kind === 'p' ? <p key={i}>{b.text}</p> : <ul key={i}>{b.items.map((t, j) => <li key={j}>{t}</li>)}</ul>))}
+        <div className="note-html" dangerouslySetInnerHTML={{ __html: noteHtml(note.body) }} />
         <div className="actions"><button type="button" className="btn" autoFocus onClick={onClose}>Compris</button></div>
       </div>
     </div>

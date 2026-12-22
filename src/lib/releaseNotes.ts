@@ -2,7 +2,7 @@
 export interface ReleaseNote {
   id: string;
   title: string;
-  /** Texte libre : une ligne commençant par « - » devient une puce, une ligne vide sépare les paragraphes */
+  /** Texte mis en forme (HTML nettoyé) ; les anciennes notes en texte simple (lignes « - » = puces) restent lisibles */
   body: string;
   /** Premier et dernier jour d'affichage (inclus) */
   start: string;
@@ -21,7 +21,7 @@ export function parseNotes(raw: string | undefined): ReleaseNote[] {
     return a.flatMap((x): ReleaseNote[] => {
       const o = x as Partial<ReleaseNote>;
       if (typeof o.id !== 'string' || typeof o.title !== 'string' || !DAY.test(String(o.start)) || !DAY.test(String(o.end))) return [];
-      return [{ id: o.id, title: o.title.slice(0, 120), body: String(o.body ?? '').slice(0, 4000), start: o.start!, end: o.end!, enabled: o.enabled !== false, rev: Number.isInteger(o.rev) ? (o.rev as number) : 1 }];
+      return [{ id: o.id, title: o.title.slice(0, 120), body: String(o.body ?? '').slice(0, 30000), start: o.start!, end: o.end!, enabled: o.enabled !== false, rev: Number.isInteger(o.rev) ? (o.rev as number) : 1 }];
     });
   } catch { return []; }
 }
