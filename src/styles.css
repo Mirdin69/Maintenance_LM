@@ -621,3 +621,6 @@ select.pc-room { width: 100%; margin-top: 2px; font-size: 0.72rem; padding: 1px 
 .note.warn { border-left-color: #d98a00; }
 .note.bad { border-left-color: #c0392b; }
 .note p { margin: .3rem 0; }
+
+/* PFMP en parcours Y : des cours restent possibles */
+.pfmp-y { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(120,120,120,.12) 8px 16px); }

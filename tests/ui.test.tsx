@@ -1328,3 +1328,17 @@ describe('titre et icône de l’onglet', () => {
     await waitFor(() => expect(document.querySelector<HTMLLinkElement>('link[rel~="icon"]')?.href).toBe('https://exemple.fr/icone.png'));
   });
 });
+
+describe('PFMP en parcours Y', () => {
+  it('l’option n’apparaît que pour la Terminale', async () => {
+    await open('admin', 'admin');
+    await adminTo('PFMP');
+    expect(await screen.findByRole('button', { name: 'Ajouter' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Parcours Y/)).toBeNull();
+    const target = document.querySelector<HTMLSelectElement>('select[name="target"]')!;
+    await userEvent.selectOptions(target, 'Terminale');
+    expect(await screen.findByLabelText(/Parcours Y/)).toBeInTheDocument();
+    await userEvent.selectOptions(target, 'Première');
+    await waitFor(() => expect(screen.queryByLabelText(/Parcours Y/)).toBeNull());
+  });
+});

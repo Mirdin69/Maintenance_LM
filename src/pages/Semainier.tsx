@@ -6,7 +6,7 @@ import { useLastUndo } from '@/state/undo';
 import { COMPETENCES, LEVELS, normalize, byText, domainClass, domainLabel, levelOfGroup } from '@/lib/domain';
 import { GROUP_CODES } from '@/lib/domain';
 import { DAY_LONG, DAY_SHORT, addDays, fmtDate, fmtShort, iso, isoDow, mondayOf, parseISO, schoolYearBounds, schoolYearOf } from '@/lib/dates';
-import { parseBlocks, pfmpOn } from '@/lib/pfmpBlocks';
+import { parseBlocks, pfmpOn, pfmpYOn } from '@/lib/pfmpBlocks';
 import { isoWeek, monthBlocks, partsFor, periodOn, weekdaysFor } from '@/lib/calendar';
 import { CONFLICT_COLS, MAX_SEQ, PARTS, PART_LABEL, SPECIAL_LABELS, buildWarnings, cellKey, cellPatch, carouselOps, cellValue, copyWeekOps, courseTeachers, cellRoomId, cellRoomIds, hoursOf, indexCells, isMyCell, rowOfOp, weekNeeds, type CellOp } from '@/lib/semainier';
 import { usePersisted } from '@/hooks/usePersisted';
@@ -321,11 +321,12 @@ function Year({ onlyMine, groups, tps, cells, weekdays, dayParts, from, to, leve
                     {p ? <td colSpan={groups.length}>{p.label}</td> : groups.map((g) => {
                       const pf = pfmpOn(d, g, pfmpBlocks);
                       if (pf) return <td key={g} className="dim pfmp" title={`PFMP du ${fmtDate(pf.start)} au ${fmtDate(pf.end)}`}>PFMP</td>;
+                      const py = pfmpYOn(d, g, pfmpBlocks);
                       const n = seqsOf(d, g, part);
                       const mkey = `${d}|${g}|${part}`;
                       const mine = onlyMine && Array.from({ length: n }, (_, i) => cells.get(cellKey(d, g, part, i + 1))).some((c) => c?.tp_id && isMyCell(c, tpById.get(c.tp_id), profile));
                       return (
-                        <td key={g} className={mine ? 'mine' : ''}
+                        <td key={g} className={(mine ? 'mine' : '') + (py ? ' pfmp-y' : '')} title={py ? `PFMP en parcours Y du ${fmtDate(py.start)} au ${fmtDate(py.end)} : des cours restent possibles` : undefined}
                           onDragOver={canWrite ? (e) => e.preventDefault() : undefined} onDrop={canWrite ? (e) => drop(e, d, g, part) : undefined}>
                           {Array.from({ length: n }, (_, i) => i + 1).map((seq) => {
                             const c = cells.get(cellKey(d, g, part, seq));
