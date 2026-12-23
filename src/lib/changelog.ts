@@ -2,6 +2,9 @@
 export interface Release { date: string; title: string; items: string[] }
 
 export const CHANGELOG: Release[] = [
+  { date: '2026-12-23', title: 'Google Drive pour les images', items: [
+    'Champs d’image : Parcourir le Drive et Déposer dans le Drive partagé du lycée (réglage dans Administration > Google Drive).',
+  ] },
   { date: '2026-12-22', title: 'PFMP en parcours Y', items: [
     'Administration > PFMP : option Parcours Y en Terminale, des cours restent possibles sur la plage.',
     'Notes de mise à jour : éditeur de texte complet et images en 3 tailles (petit, moyen, grand) avec réduction automatique.',

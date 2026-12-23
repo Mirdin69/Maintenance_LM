@@ -1342,3 +1342,20 @@ describe('PFMP en parcours Y', () => {
     await waitFor(() => expect(screen.queryByLabelText(/Parcours Y/)).toBeNull());
   });
 });
+
+describe('Google Drive : boutons des champs d’image', () => {
+  it('les boutons Drive n’apparaissent qu’une fois l’accès réglé par un gestionnaire', async () => {
+    await open('admin', 'admin');
+    await adminTo('Apparence');
+    await screen.findByLabelText('Logo du site');
+    expect(screen.queryByRole('button', { name: /Parcourir le Drive/ })).toBeNull();
+    await adminTo('Google Drive');
+    await userEvent.type(await screen.findByLabelText(/Identifiant client Google/), 'cid.apps.googleusercontent.com');
+    await userEvent.type(screen.getByLabelText(/Clé d’API Google/), 'AIzaTest');
+    await userEvent.type(screen.getByLabelText(/Dossier ou Drive partagé/), 'https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp');
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await adminTo('Apparence');
+    expect((await screen.findAllByRole('button', { name: /Parcourir le Drive/ })).length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(/Déposer dans le Drive/).length).toBeGreaterThan(0);
+  });
+});

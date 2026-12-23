@@ -19,12 +19,13 @@ import { STUDENTS_OFF_TIP, studentsEnabled } from '@/lib/studentsFeature';
 import PfmpAdmin from './admin/PfmpAdmin';
 import UpdatesAdmin from './admin/UpdatesAdmin';
 import NavAdmin from './admin/NavAdmin';
+import DriveAdmin from './admin/DriveAdmin';
 import EvalTargets from './admin/EvalTargets';
 import RgpdAdmin from './admin/RgpdAdmin';
 import DatabaseAdmin from './admin/DatabaseAdmin';
 import HeadcountAdmin from './admin/HeadcountAdmin';
 
-export const ADMIN_SECTIONS = ['comptes', 'systemes', 'eleves', 'salles', 'effectifs', 'outils', 'domaines', 'calendrier', 'horaires', 'pfmp', 'apparence', 'textes', 'budget', 'historique', 'bilan', 'objectifs', 'rgpd', 'base', 'maj', 'fonctions'] as const;
+export const ADMIN_SECTIONS = ['comptes', 'systemes', 'eleves', 'salles', 'effectifs', 'outils', 'domaines', 'calendrier', 'horaires', 'pfmp', 'apparence', 'textes', 'budget', 'historique', 'bilan', 'objectifs', 'rgpd', 'base', 'maj', 'fonctions', 'drive'] as const;
 type Section = (typeof ADMIN_SECTIONS)[number];
 
 export default function Admin() {
@@ -39,7 +40,7 @@ export default function Admin() {
     { id: 'eleves', label: 'Élèves et groupes', items: [{ id: 'eleves', label: 'Élèves', off }, { id: 'effectifs', label: 'Effectifs' }, { id: 'domaines', label: 'Domaines' }] },
     { id: 'calendrier', label: 'Dates et horaires', items: [{ id: 'calendrier', label: 'Calendrier' }, { id: 'horaires', label: 'Horaires de TP' }, { id: 'pfmp', label: 'PFMP' }] },
     { id: 'gestion', label: 'Gestion', items: [{ id: 'budget', label: 'Budget' }, { id: 'bilan', label: 'Bilan' }, { id: 'objectifs', label: 'Objectifs d’évaluation' }] },
-    { id: 'site', label: 'Site', items: [{ id: 'apparence', label: 'Apparence' }, { id: 'textes', label: 'Textes' }, { id: 'maj', label: 'Mises à jour' }, { id: 'fonctions', label: 'Fonctions et pictogrammes' }] },
+    { id: 'site', label: 'Site', items: [{ id: 'apparence', label: 'Apparence' }, { id: 'textes', label: 'Textes' }, { id: 'maj', label: 'Mises à jour' }, { id: 'fonctions', label: 'Fonctions et pictogrammes' }, { id: 'drive', label: 'Google Drive' }] },
     { id: 'donnees', label: 'Données', items: [{ id: 'historique', label: 'Historique' }, { id: 'rgpd', label: 'Confidentialité' }, { id: 'base', label: 'Base de données' }] },
   ];
   return (
@@ -66,6 +67,7 @@ export default function Admin() {
       {section === 'objectifs' && <EvalTargets />}
       {section === 'maj' && <UpdatesAdmin />}
       {section === 'fonctions' && <NavAdmin />}
+      {section === 'drive' && <DriveAdmin />}
       {section === 'rgpd' && <RgpdAdmin />}
       {section === 'base' && <DatabaseAdmin />}
     </>
